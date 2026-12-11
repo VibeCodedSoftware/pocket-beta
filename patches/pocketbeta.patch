@@ -1,0 +1,3274 @@
+diff --git a/src/net/minecraft/client/Minecraft.java b/src/net/minecraft/client/Minecraft.java
+index c4e598b..3925124 100644
+--- a/src/net/minecraft/client/Minecraft.java
++++ b/src/net/minecraft/client/Minecraft.java
+@@ -39,6 +39,8 @@ import net.minecraft.src.GuiGameOver;
+ import net.minecraft.src.GuiIngame;
+ import net.minecraft.src.GuiIngameMenu;
+ import net.minecraft.src.GuiInventory;
++import net.minecraft.src.GuiPocketCreative;
++import net.minecraft.src.PocketBeta;
+ import net.minecraft.src.GuiMainMenu;
+ import net.minecraft.src.GuiScreen;
+ import net.minecraft.src.GuiSleepMP;
+@@ -81,6 +83,8 @@ import net.minecraft.src.TextureLavaFX;
+ import net.minecraft.src.TextureLavaFlowFX;
+ import net.minecraft.src.TexturePackList;
+ import net.minecraft.src.TexturePortalFX;
++import net.minecraft.src.TextureSkyPortalFX;
++import net.minecraft.src.ItemQuiver;
+ import net.minecraft.src.TextureWatchFX;
+ import net.minecraft.src.TextureWaterFX;
+ import net.minecraft.src.TextureWaterFlowFX;
+@@ -183,6 +187,15 @@ public abstract class Minecraft implements Runnable {
+ 
+ 	public void onMinecraftCrash(UnexpectedThrowable var1) {
+ 		this.hasCrashed = true;
++		try {
++			java.io.PrintWriter pbW = new java.io.PrintWriter(new java.io.FileWriter(new File(getMinecraftDir(), "pocketbeta-crash.txt")));
++			pbW.println(new java.util.Date() + " " + var1.description);
++			var1.exception.printStackTrace(pbW);
++			pbW.close();
++			var1.exception.printStackTrace();
++		} catch(Throwable pbE) {
++		}
++
+ 		this.displayUnexpectedThrowable(var1);
+ 	}
+ 
+@@ -218,7 +231,7 @@ public abstract class Minecraft implements Runnable {
+ 			Display.setDisplayMode(new DisplayMode(this.displayWidth, this.displayHeight));
+ 		}
+ 
+-		Display.setTitle("Minecraft Minecraft Beta 1.7.3");
++		Display.setTitle("Minecraft - Pocket Beta");
+ 
+ 		try {
+ 			Display.create();
+@@ -275,6 +288,7 @@ public abstract class Minecraft implements Runnable {
+ 		this.renderEngine.registerTextureFX(this.textureLavaFX);
+ 		this.renderEngine.registerTextureFX(this.textureWaterFX);
+ 		this.renderEngine.registerTextureFX(new TexturePortalFX());
++		this.renderEngine.registerTextureFX(new TextureSkyPortalFX());
+ 		this.renderEngine.registerTextureFX(new TextureCompassFX(this));
+ 		this.renderEngine.registerTextureFX(new TextureWatchFX(this));
+ 		this.renderEngine.registerTextureFX(new TextureWaterFlowFX());
+@@ -1046,7 +1060,7 @@ public abstract class Minecraft implements Runnable {
+ 												}
+ 
+ 												if(Keyboard.getEventKey() == this.gameSettings.keyBindInventory.keyCode) {
+-													this.displayGuiScreen(new GuiInventory(this.thePlayer));
++													this.displayGuiScreen((GuiScreen)(PocketBeta.isCreative(this.theWorld) ? new GuiPocketCreative(this.thePlayer) : new GuiInventory(this.thePlayer)));
+ 												}
+ 
+ 												if(Keyboard.getEventKey() == this.gameSettings.keyBindDrop.keyCode) {
+@@ -1198,48 +1212,32 @@ public abstract class Minecraft implements Runnable {
+ 	}
+ 
+ 	public void usePortal() {
+-		System.out.println("Toggling dimension!!");
+-		if(this.thePlayer.dimension == -1) {
+-			this.thePlayer.dimension = 0;
+-		} else {
+-			this.thePlayer.dimension = -1;
+-		}
+-
++		int var1 = this.thePlayer.dimension;
++		int pbPortal = this.thePlayer.portalTarget;
++		int var2 = pbPortal == var1 ? 0 : pbPortal;
++		this.thePlayer.dimension = var2;
+ 		this.theWorld.setEntityDead(this.thePlayer);
+ 		this.thePlayer.isDead = false;
+-		double var1 = this.thePlayer.posX;
+-		double var3 = this.thePlayer.posZ;
+-		double var5 = 8.0D;
+-		World var7;
+-		if(this.thePlayer.dimension == -1) {
+-			var1 /= var5;
+-			var3 /= var5;
+-			this.thePlayer.setLocationAndAngles(var1, this.thePlayer.posY, var3, this.thePlayer.rotationYaw, this.thePlayer.rotationPitch);
+-			if(this.thePlayer.isEntityAlive()) {
+-				this.theWorld.updateEntityWithOptionalForce(this.thePlayer, false);
+-			}
+-
+-			var7 = null;
+-			var7 = new World(this.theWorld, WorldProvider.getProviderForDimension(-1));
+-			this.changeWorld(var7, "Entering the Nether", this.thePlayer);
+-		} else {
+-			var1 *= var5;
+-			var3 *= var5;
+-			this.thePlayer.setLocationAndAngles(var1, this.thePlayer.posY, var3, this.thePlayer.rotationYaw, this.thePlayer.rotationPitch);
+-			if(this.thePlayer.isEntityAlive()) {
+-				this.theWorld.updateEntityWithOptionalForce(this.thePlayer, false);
+-			}
+-
+-			var7 = null;
+-			var7 = new World(this.theWorld, WorldProvider.getProviderForDimension(0));
+-			this.changeWorld(var7, "Leaving the Nether", this.thePlayer);
++		double var3 = (var2 == -1 ? 0.125D : 1.0D) / (var1 == -1 ? 0.125D : 1.0D);
++		double var5 = this.thePlayer.posX * var3;
++		double var7 = this.thePlayer.posZ * var3;
++		this.thePlayer.setLocationAndAngles(var5, this.thePlayer.posY, var7, this.thePlayer.rotationYaw, this.thePlayer.rotationPitch);
++		if(this.thePlayer.isEntityAlive()) {
++			this.theWorld.updateEntityWithOptionalForce(this.thePlayer, false);
+ 		}
+ 
++		World var9 = new World(this.theWorld, WorldProvider.getProviderForDimension(var2));
++		String var10 = var2 == -1 ? "Entering the Nether" : (var2 == 1 ? "Entering the Sky Islands" : (var1 == -1 ? "Leaving the Nether" : "Leaving the Sky Islands"));
++		this.changeWorld(var9, var10, this.thePlayer);
+ 		this.thePlayer.worldObj = this.theWorld;
+ 		if(this.thePlayer.isEntityAlive()) {
+-			this.thePlayer.setLocationAndAngles(var1, this.thePlayer.posY, var3, this.thePlayer.rotationYaw, this.thePlayer.rotationPitch);
++			this.thePlayer.setLocationAndAngles(var5, this.thePlayer.posY, var7, this.thePlayer.rotationYaw, this.thePlayer.rotationPitch);
+ 			this.theWorld.updateEntityWithOptionalForce(this.thePlayer, false);
+-			(new Teleporter()).func_4107_a(this.theWorld, this.thePlayer);
++			if(pbPortal == 1) {
++				(new Teleporter(Block.skyPortal.blockID, Block.glowStone.blockID)).func_4107_a(this.theWorld, this.thePlayer);
++			} else {
++				(new Teleporter()).func_4107_a(this.theWorld, this.thePlayer);
++			}
+ 		}
+ 
+ 	}
+@@ -1354,7 +1352,7 @@ public abstract class Minecraft implements Runnable {
+ 				this.loadingScreen.setLoadingProgress(var3++ * 100 / var4);
+ 				this.theWorld.getBlockId(var6.x + var10, 64, var6.z + var8);
+ 
+-				while(this.theWorld.updatingLighting()) {
++				for(int pbL = 0; pbL < 40 && this.theWorld.updatingLighting(); ++pbL) {
+ 				}
+ 			}
+ 		}
+@@ -1404,6 +1402,7 @@ public abstract class Minecraft implements Runnable {
+ 
+ 	public void respawn(boolean var1, int var2) {
+ 		if(!this.theWorld.multiplayerWorld && !this.theWorld.worldProvider.canRespawnHere()) {
++			this.thePlayer.portalTarget = this.thePlayer.dimension;
+ 			this.usePortal();
+ 		}
+ 
+@@ -1524,7 +1523,7 @@ public abstract class Minecraft implements Runnable {
+ 	}
+ 
+ 	public static boolean isAmbientOcclusionEnabled() {
+-		return theMinecraft != null && theMinecraft.gameSettings.ambientOcclusion;
++		return theMinecraft != null && (theMinecraft.gameSettings.ambientOcclusion || theMinecraft.gameSettings.classicAO);
+ 	}
+ 
+ 	public static boolean isDebugInfoEnabled() {
+diff --git a/src/net/minecraft/src/BiomeGenBase.java b/src/net/minecraft/src/BiomeGenBase.java
+index 3b12512..5b4ef72 100644
+--- a/src/net/minecraft/src/BiomeGenBase.java
++++ b/src/net/minecraft/src/BiomeGenBase.java
+@@ -36,12 +36,10 @@ public class BiomeGenBase {
+ 		this.spawnableMonsterList.add(new SpawnListEntry(EntityZombie.class, 10));
+ 		this.spawnableMonsterList.add(new SpawnListEntry(EntitySkeleton.class, 10));
+ 		this.spawnableMonsterList.add(new SpawnListEntry(EntityCreeper.class, 10));
+-		this.spawnableMonsterList.add(new SpawnListEntry(EntitySlime.class, 10));
+ 		this.spawnableCreatureList.add(new SpawnListEntry(EntitySheep.class, 12));
+ 		this.spawnableCreatureList.add(new SpawnListEntry(EntityPig.class, 10));
+ 		this.spawnableCreatureList.add(new SpawnListEntry(EntityChicken.class, 10));
+ 		this.spawnableCreatureList.add(new SpawnListEntry(EntityCow.class, 8));
+-		this.spawnableWaterCreatureList.add(new SpawnListEntry(EntitySquid.class, 10));
+ 	}
+ 
+ 	private BiomeGenBase setDisableRain() {
+diff --git a/src/net/minecraft/src/BiomeGenForest.java b/src/net/minecraft/src/BiomeGenForest.java
+index 6243aaa..4326048 100644
+--- a/src/net/minecraft/src/BiomeGenForest.java
++++ b/src/net/minecraft/src/BiomeGenForest.java
+@@ -4,7 +4,6 @@ import java.util.Random;
+ 
+ public class BiomeGenForest extends BiomeGenBase {
+ 	public BiomeGenForest() {
+-		this.spawnableCreatureList.add(new SpawnListEntry(EntityWolf.class, 2));
+ 	}
+ 
+ 	public WorldGenerator getRandomWorldGenForTrees(Random var1) {
+diff --git a/src/net/minecraft/src/BiomeGenHell.java b/src/net/minecraft/src/BiomeGenHell.java
+index aefedfc..2b17923 100644
+--- a/src/net/minecraft/src/BiomeGenHell.java
++++ b/src/net/minecraft/src/BiomeGenHell.java
+@@ -5,7 +5,6 @@ public class BiomeGenHell extends BiomeGenBase {
+ 		this.spawnableMonsterList.clear();
+ 		this.spawnableCreatureList.clear();
+ 		this.spawnableWaterCreatureList.clear();
+-		this.spawnableMonsterList.add(new SpawnListEntry(EntityGhast.class, 10));
+ 		this.spawnableMonsterList.add(new SpawnListEntry(EntityPigZombie.class, 10));
+ 	}
+ }
+diff --git a/src/net/minecraft/src/BiomeGenTaiga.java b/src/net/minecraft/src/BiomeGenTaiga.java
+index 090c41c..faadf5e 100644
+--- a/src/net/minecraft/src/BiomeGenTaiga.java
++++ b/src/net/minecraft/src/BiomeGenTaiga.java
+@@ -4,7 +4,6 @@ import java.util.Random;
+ 
+ public class BiomeGenTaiga extends BiomeGenBase {
+ 	public BiomeGenTaiga() {
+-		this.spawnableCreatureList.add(new SpawnListEntry(EntityWolf.class, 2));
+ 	}
+ 
+ 	public WorldGenerator getRandomWorldGenForTrees(Random var1) {
+diff --git a/src/net/minecraft/src/Block.java b/src/net/minecraft/src/Block.java
+index 4bf2a27..7f8b0dd 100644
+--- a/src/net/minecraft/src/Block.java
++++ b/src/net/minecraft/src/Block.java
+@@ -58,7 +58,8 @@ public class Block {
+ 	public static final Block cloth = (new BlockCloth()).setHardness(0.8F).setStepSound(soundClothFootstep).setBlockName("cloth").disableNeighborNotifyOnMetadataChange();
+ 	public static final BlockPistonMoving pistonMoving = new BlockPistonMoving(36);
+ 	public static final BlockFlower plantYellow = (BlockFlower)(new BlockFlower(37, 13)).setHardness(0.0F).setStepSound(soundGrassFootstep).setBlockName("flower");
+-	public static final BlockFlower plantRed = (BlockFlower)(new BlockFlower(38, 12)).setHardness(0.0F).setStepSound(soundGrassFootstep).setBlockName("rose");
++	public static final BlockFlower plantRed = (BlockFlower)(new BlockFlower(38, 175)).setHardness(0.0F).setStepSound(soundGrassFootstep).setBlockName("rose");
++	public static final BlockFlower blueRose = (BlockFlower)(new BlockFlower(252, 12)).setHardness(0.0F).setStepSound(soundGrassFootstep).setBlockName("blueRose");
+ 	public static final BlockFlower mushroomBrown = (BlockFlower)(new BlockMushroom(39, 29)).setHardness(0.0F).setStepSound(soundGrassFootstep).setLightValue(2.0F / 16.0F).setBlockName("mushroom");
+ 	public static final BlockFlower mushroomRed = (BlockFlower)(new BlockMushroom(40, 28)).setHardness(0.0F).setStepSound(soundGrassFootstep).setBlockName("mushroom");
+ 	public static final Block blockGold = (new BlockOreStorage(41, 23)).setHardness(3.0F).setResistance(10.0F).setStepSound(soundMetalFootstep).setBlockName("blockGold");
+@@ -117,6 +118,14 @@ public class Block {
+ 	public static final Block redstoneRepeaterActive = (new BlockRedstoneRepeater(94, true)).setHardness(0.0F).setLightValue(10.0F / 16.0F).setStepSound(soundWoodFootstep).setBlockName("diode").disableStats().disableNeighborNotifyOnMetadataChange();
+ 	public static final Block lockedChest = (new BlockLockedChest(95)).setHardness(0.0F).setLightValue(1.0F).setStepSound(soundWoodFootstep).setBlockName("lockedchest").setTickOnLoad(true).disableNeighborNotifyOnMetadataChange();
+ 	public static final Block trapdoor = (new BlockTrapDoor(96, Material.wood)).setHardness(3.0F).setStepSound(soundWoodFootstep).setBlockName("trapdoor").disableStats().disableNeighborNotifyOnMetadataChange();
++	public static final Block melonBlock = (new BlockMelon(103)).setHardness(1.0F).setStepSound(soundWoodFootstep).setBlockName("melon");
++	public static final Block glowingObsidian = (new Block(246, 167, Material.rock)).setHardness(10.0F).setResistance(2000.0F).setLightValue(0.875F).setStepSound(soundStoneFootstep).setBlockName("glowingobsidian");
++	public static final Block reactorCore = (new BlockReactorCore(247)).setHardness(3.0F).setResistance(10.0F).setStepSound(soundMetalFootstep).setBlockName("netherReactor");
++	public static final Block oreRuby = (new BlockRubyOre(248, 170)).setHardness(3.0F).setResistance(5.0F).setStepSound(soundStoneFootstep).setBlockName("oreRuby");
++	public static final Block blockRuby = (new BlockOreStorage(249, 171)).setHardness(5.0F).setResistance(10.0F).setStepSound(soundMetalFootstep).setBlockName("blockRuby");
++	public static final Block oreEmerald = (new BlockRubyOre(250, 173)).setHardness(3.0F).setResistance(5.0F).setStepSound(soundStoneFootstep).setBlockName("oreEmerald");
++	public static final Block blockEmerald = (new BlockOreStorage(251, 174)).setHardness(5.0F).setResistance(10.0F).setStepSound(soundMetalFootstep).setBlockName("blockEmerald");
++	public static final BlockPortal skyPortal = (BlockPortal)(new BlockPortal(99, 172, 89, 1, "splash")).setHardness(-1.0F).setStepSound(soundGlassFootstep).setLightValue(0.75F).setBlockName("skyPortal");
+ 	public int blockIndexInTexture;
+ 	public final int blockID;
+ 	protected float blockHardness;
+@@ -565,6 +574,7 @@ public class Block {
+ 		Item.itemsList[stairSingle.blockID] = (new ItemSlab(stairSingle.blockID - 256)).setItemName("stoneSlab");
+ 		Item.itemsList[sapling.blockID] = (new ItemSapling(sapling.blockID - 256)).setItemName("sapling");
+ 		Item.itemsList[leaves.blockID] = (new ItemLeaves(leaves.blockID - 256)).setItemName("leaves");
++		Item.itemsList[tallGrass.blockID] = (new ItemTallGrass(tallGrass.blockID - 256)).setItemName("tallgrass");
+ 		Item.itemsList[pistonBase.blockID] = new ItemPiston(pistonBase.blockID - 256);
+ 		Item.itemsList[pistonStickyBase.blockID] = new ItemPiston(pistonStickyBase.blockID - 256);
+ 
+diff --git a/src/net/minecraft/src/BlockCake.java b/src/net/minecraft/src/BlockCake.java
+index 8944708..04aa31b 100644
+--- a/src/net/minecraft/src/BlockCake.java
++++ b/src/net/minecraft/src/BlockCake.java
+@@ -64,8 +64,14 @@ public class BlockCake extends Block {
+ 	}
+ 
+ 	private void eatCakeSlice(World var1, int var2, int var3, int var4, EntityPlayer var5) {
+-		if(var5.health < 20) {
+-			var5.heal(3);
++		boolean var7 = PocketBeta.hungerOn(var1);
++		if(var7 ? var5.canEat() : var5.health < 20) {
++			if(var7) {
++				var5.eatFood(2, 0.1F);
++			} else {
++				var5.heal(3);
++			}
++
+ 			int var6 = var1.getBlockMetadata(var2, var3, var4) + 1;
+ 			if(var6 >= 6) {
+ 				var1.setBlockWithNotify(var2, var3, var4, 0);
+diff --git a/src/net/minecraft/src/BlockGrass.java b/src/net/minecraft/src/BlockGrass.java
+index 84f3918..da11951 100644
+--- a/src/net/minecraft/src/BlockGrass.java
++++ b/src/net/minecraft/src/BlockGrass.java
+@@ -3,6 +3,10 @@ package net.minecraft.src;
+ import java.util.Random;
+ 
+ public class BlockGrass extends Block {
++	public int getBlockTextureFromSideAndMetadata(int var1, int var2) {
++		return var1 == 1 ? 0 : (var1 == 0 ? 2 : 3);
++	}
++
+ 	protected BlockGrass(int var1) {
+ 		super(var1, Material.grassMaterial);
+ 		this.blockIndexInTexture = 3;
+diff --git a/src/net/minecraft/src/BlockMelon.java b/src/net/minecraft/src/BlockMelon.java
+new file mode 100644
+index 0000000..d8c1fcc
+--- /dev/null
++++ b/src/net/minecraft/src/BlockMelon.java
+@@ -0,0 +1,21 @@
++package net.minecraft.src;
++
++import java.util.Random;
++
++public class BlockMelon extends Block {
++	public BlockMelon(int var1) {
++		super(var1, 136, Material.pumpkin);
++	}
++
++	public int getBlockTextureFromSide(int var1) {
++		return var1 != 1 && var1 != 0 ? 136 : 137;
++	}
++
++	public int idDropped(int var1, Random var2) {
++		return Item.melon.shiftedIndex;
++	}
++
++	public int quantityDropped(Random var1) {
++		return 3 + var1.nextInt(5);
++	}
++}
+diff --git a/src/net/minecraft/src/BlockPortal.java b/src/net/minecraft/src/BlockPortal.java
+index 325d992..d25f658 100644
+--- a/src/net/minecraft/src/BlockPortal.java
++++ b/src/net/minecraft/src/BlockPortal.java
+@@ -3,6 +3,17 @@ package net.minecraft.src;
+ import java.util.Random;
+ 
+ public class BlockPortal extends BlockBreakable {
++	public int frameId = 49;
++	public int targetDim = -1;
++	public String particle = "portal";
++
++	public BlockPortal(int var1, int var2, int var3, int var4, String var5) {
++		this(var1, var2);
++		this.frameId = var3;
++		this.targetDim = var4;
++		this.particle = var5;
++	}
++
+ 	public BlockPortal(int var1, int var2) {
+ 		super(var1, var2, Material.portal, false);
+ 	}
+@@ -37,11 +48,11 @@ public class BlockPortal extends BlockBreakable {
+ 	public boolean tryToCreatePortal(World var1, int var2, int var3, int var4) {
+ 		byte var5 = 0;
+ 		byte var6 = 0;
+-		if(var1.getBlockId(var2 - 1, var3, var4) == Block.obsidian.blockID || var1.getBlockId(var2 + 1, var3, var4) == Block.obsidian.blockID) {
++		if(var1.getBlockId(var2 - 1, var3, var4) == this.frameId || var1.getBlockId(var2 + 1, var3, var4) == this.frameId) {
+ 			var5 = 1;
+ 		}
+ 
+-		if(var1.getBlockId(var2, var3, var4 - 1) == Block.obsidian.blockID || var1.getBlockId(var2, var3, var4 + 1) == Block.obsidian.blockID) {
++		if(var1.getBlockId(var2, var3, var4 - 1) == this.frameId || var1.getBlockId(var2, var3, var4 + 1) == this.frameId) {
+ 			var6 = 1;
+ 		}
+ 
+@@ -61,10 +72,10 @@ public class BlockPortal extends BlockBreakable {
+ 					if(var7 != -1 && var7 != 2 || var8 != -1 && var8 != 3) {
+ 						int var10 = var1.getBlockId(var2 + var5 * var7, var3 + var8, var4 + var6 * var7);
+ 						if(var9) {
+-							if(var10 != Block.obsidian.blockID) {
++							if(var10 != this.frameId) {
+ 								return false;
+ 							}
+-						} else if(var10 != 0 && var10 != Block.fire.blockID) {
++						} else if(var10 != 0 && var10 != Block.fire.blockID && var10 != Block.waterMoving.blockID && var10 != Block.waterStill.blockID) {
+ 							return false;
+ 						}
+ 					}
+@@ -75,7 +86,7 @@ public class BlockPortal extends BlockBreakable {
+ 
+ 			for(var7 = 0; var7 < 2; ++var7) {
+ 				for(var8 = 0; var8 < 3; ++var8) {
+-					var1.setBlockWithNotify(var2 + var5 * var7, var3 + var8, var4 + var6 * var7, Block.portal.blockID);
++					var1.setBlockWithNotify(var2 + var5 * var7, var3 + var8, var4 + var6 * var7, this.blockID);
+ 				}
+ 			}
+ 
+@@ -96,19 +107,19 @@ public class BlockPortal extends BlockBreakable {
+ 		for(var8 = var3; var1.getBlockId(var2, var8 - 1, var4) == this.blockID; --var8) {
+ 		}
+ 
+-		if(var1.getBlockId(var2, var8 - 1, var4) != Block.obsidian.blockID) {
++		if(var1.getBlockId(var2, var8 - 1, var4) != this.frameId) {
+ 			var1.setBlockWithNotify(var2, var3, var4, 0);
+ 		} else {
+ 			int var9;
+ 			for(var9 = 1; var9 < 4 && var1.getBlockId(var2, var8 + var9, var4) == this.blockID; ++var9) {
+ 			}
+ 
+-			if(var9 == 3 && var1.getBlockId(var2, var8 + var9, var4) == Block.obsidian.blockID) {
++			if(var9 == 3 && var1.getBlockId(var2, var8 + var9, var4) == this.frameId) {
+ 				boolean var10 = var1.getBlockId(var2 - 1, var3, var4) == this.blockID || var1.getBlockId(var2 + 1, var3, var4) == this.blockID;
+ 				boolean var11 = var1.getBlockId(var2, var3, var4 - 1) == this.blockID || var1.getBlockId(var2, var3, var4 + 1) == this.blockID;
+ 				if(var10 && var11) {
+ 					var1.setBlockWithNotify(var2, var3, var4, 0);
+-				} else if((var1.getBlockId(var2 + var6, var3, var4 + var7) != Block.obsidian.blockID || var1.getBlockId(var2 - var6, var3, var4 - var7) != this.blockID) && (var1.getBlockId(var2 - var6, var3, var4 - var7) != Block.obsidian.blockID || var1.getBlockId(var2 + var6, var3, var4 + var7) != this.blockID)) {
++				} else if((var1.getBlockId(var2 + var6, var3, var4 + var7) != this.frameId || var1.getBlockId(var2 - var6, var3, var4 - var7) != this.blockID) && (var1.getBlockId(var2 - var6, var3, var4 - var7) != this.frameId || var1.getBlockId(var2 + var6, var3, var4 + var7) != this.blockID)) {
+ 					var1.setBlockWithNotify(var2, var3, var4, 0);
+ 				}
+ 			} else {
+@@ -141,6 +152,10 @@ public class BlockPortal extends BlockBreakable {
+ 
+ 	public void onEntityCollidedWithBlock(World var1, int var2, int var3, int var4, Entity var5) {
+ 		if(var5.ridingEntity == null && var5.riddenByEntity == null) {
++			if(var5 instanceof EntityPlayer) {
++				((EntityPlayer)var5).portalTarget = this.targetDim;
++			}
++
+ 			var5.setInPortal();
+ 		}
+ 
+@@ -170,7 +185,7 @@ public class BlockPortal extends BlockBreakable {
+ 				var17 = (double)(var5.nextFloat() * 2.0F * (float)var19);
+ 			}
+ 
+-			var1.spawnParticle("portal", var7, var9, var11, var13, var15, var17);
++			var1.spawnParticle(this.particle, var7, var9, var11, var13, var15, var17);
+ 		}
+ 
+ 	}
+diff --git a/src/net/minecraft/src/BlockReactorCore.java b/src/net/minecraft/src/BlockReactorCore.java
+new file mode 100644
+index 0000000..a451945
+--- /dev/null
++++ b/src/net/minecraft/src/BlockReactorCore.java
+@@ -0,0 +1,193 @@
++package net.minecraft.src;
++
++import java.util.Random;
++
++public class BlockReactorCore extends Block {
++	private static final int G = 41, C = 4;
++
++	public BlockReactorCore(int var1) {
++		super(var1, 166, Material.iron);
++	}
++
++	public int getBlockTextureFromSideAndMetadata(int var1, int var2) {
++		return var2 == 0 ? 166 : (var2 >= 15 ? 169 : 168);
++	}
++
++	public int tickRate() {
++		return 60;
++	}
++
++	public int damageDropped(int var1) {
++		return 0;
++	}
++
++	public boolean blockActivated(World var1, int var2, int var3, int var4, EntityPlayer var5) {
++		if(var1.getBlockMetadata(var2, var3, var4) != 0) {
++			return false;
++		} else if(var1.multiplayerWorld) {
++			return true;
++		} else if(!this.isPattern(var1, var2, var3, var4)) {
++			var5.addChatMessage("Not the correct pattern!");
++			return true;
++		} else if(var3 + 26 >= 128) {
++			var5.addChatMessage("The nether reactor needs to be built lower down.");
++			return true;
++		} else if(var3 < 4) {
++			var5.addChatMessage("The nether reactor needs to be built higher up.");
++			return true;
++		} else {
++			var5.addChatMessage("Active!");
++			this.buildSpire(var1, var2, var3, var4);
++			for(int var6 = -1; var6 <= 1; ++var6) {
++				for(int var7 = -1; var7 <= 1; ++var7) {
++					for(int var8 = -1; var8 <= 1; ++var8) {
++						int var9 = var1.getBlockId(var2 + var6, var3 + var8, var4 + var7);
++						if(var9 == G || var9 == C) {
++							var1.setBlockWithNotify(var2 + var6, var3 + var8, var4 + var7, Block.glowingObsidian.blockID);
++						}
++					}
++				}
++			}
++
++			var1.setBlockMetadataWithNotify(var2, var3, var4, 1);
++			var1.scheduleBlockUpdate(var2, var3, var4, this.blockID, this.tickRate());
++			var1.playSoundEffect((double)var2 + 0.5D, (double)var3 + 0.5D, (double)var4 + 0.5D, "portal.trigger", 1.0F, 0.6F);
++			return true;
++		}
++	}
++
++	private boolean isPattern(World var1, int var2, int var3, int var4) {
++		for(int var5 = -1; var5 <= 1; ++var5) {
++			for(int var6 = -1; var6 <= 1; ++var6) {
++				boolean var7 = var5 != 0 && var6 != 0;
++				boolean var8 = var5 == 0 && var6 == 0;
++				int var9 = var1.getBlockId(var2 + var5, var3 - 1, var4 + var6);
++				int var10 = var1.getBlockId(var2 + var5, var3, var4 + var6);
++				int var11 = var1.getBlockId(var2 + var5, var3 + 1, var4 + var6);
++				if(var9 != (var7 ? G : C)) {
++					return false;
++				}
++
++				if(!var8 && var10 != (var7 ? C : 0)) {
++					return false;
++				}
++
++				if(var11 != (var7 ? 0 : C)) {
++					return false;
++				}
++			}
++		}
++
++		return true;
++	}
++
++	private static boolean inSpire(int var0, int var1, int var2) {
++		if(Math.abs(var0) <= 8 && Math.abs(var2) <= 8 && var1 >= -2) {
++			if(var1 <= 10) {
++				return true;
++			} else if(var1 <= 22) {
++				int var3 = var1 - 10;
++				return var0 <= 8 - var3 && var2 <= 8 - var3;
++			} else {
++				return var1 <= 25 && var0 <= -4 && var2 <= -4;
++			}
++		} else {
++			return false;
++		}
++	}
++
++	private void buildSpire(World var1, int var2, int var3, int var4) {
++		Random var5 = new Random((long)var2 * 341873128712L + (long)var4 * 132897987541L + (long)var3);
++		int var6 = Block.netherrack.blockID;
++
++		for(int var7 = -2; var7 <= 25; ++var7) {
++			for(int var8 = -8; var8 <= 8; ++var8) {
++				for(int var9 = -8; var9 <= 8; ++var9) {
++					if(inSpire(var8, var7, var9) && (Math.abs(var8) > 1 || Math.abs(var9) > 1 || var7 < -1 || var7 > 1)) {
++						boolean var10 = var7 == -2 || !inSpire(var8 + 1, var7, var9) || !inSpire(var8 - 1, var7, var9) || !inSpire(var8, var7 + 1, var9) || !inSpire(var8, var7 - 1, var9) || !inSpire(var8, var7, var9 + 1) || !inSpire(var8, var7, var9 - 1);
++						if(var10 && var7 > -2 && var5.nextInt(7) == 0) {
++							var10 = false;
++						}
++
++						var1.setBlock(var2 + var8, var3 + var7, var4 + var9, var10 ? var6 : 0);
++					}
++				}
++			}
++		}
++
++		var1.markBlocksDirty(var2 - 8, var3 - 2, var4 - 8, var2 + 8, var3 + 25, var4 + 8);
++	}
++
++	public void updateTick(World var1, int var2, int var3, int var4, Random var5) {
++		int var6 = var1.getBlockMetadata(var2, var3, var4);
++		if(var6 >= 1 && var6 < 15) {
++			int var7 = 2 + var5.nextInt(3);
++			for(int var8 = 0; var8 < var7; ++var8) {
++				ItemStack var9 = this.loot(var5);
++				double var10 = (double)var2 + 0.5D + (double)(var5.nextInt(11) - 5);
++				double var12 = (double)var4 + 0.5D + (double)(var5.nextInt(11) - 5);
++				if(Math.abs(var10 - (double)var2 - 0.5D) <= 1.5D && Math.abs(var12 - (double)var4 - 0.5D) <= 1.5D) {
++					var10 += 3.0D;
++				}
++
++				EntityItem var14 = new EntityItem(var1, var10, (double)var3 + 0.5D, var12, var9);
++				var14.delayBeforeCanPickup = 10;
++				var1.entityJoinedWorld(var14);
++			}
++
++			if(var6 % 4 == 2) {
++				EntityPigZombie var15 = new EntityPigZombie(var1);
++				var15.setLocationAndAngles((double)var2 + 0.5D + (double)(var5.nextBoolean() ? 4 : -4), (double)var3 - 1.0D, (double)var4 + 0.5D + (double)(var5.nextInt(9) - 4), var5.nextFloat() * 360.0F, 0.0F);
++				var1.entityJoinedWorld(var15);
++				EntityPlayer var16 = var1.getClosestPlayer((double)var2 + 0.5D, (double)var3, (double)var4 + 0.5D, 24.0D);
++				if(var16 != null && !PocketBeta.isCreative(var1)) {
++					var15.pbProvoke(var16);
++				}
++			}
++
++			var1.setBlockMetadataWithNotify(var2, var3, var4, var6 + 1);
++			if(var6 + 1 < 15) {
++				var1.scheduleBlockUpdate(var2, var3, var4, this.blockID, this.tickRate());
++			} else {
++				var1.playSoundEffect((double)var2 + 0.5D, (double)var3 + 0.5D, (double)var4 + 0.5D, "random.fizz", 1.0F, 0.5F);
++				for(int var17 = -1; var17 <= 1; ++var17) {
++					for(int var18 = -1; var18 <= 1; ++var18) {
++						for(int var19 = -1; var19 <= 1; ++var19) {
++							if(var1.getBlockId(var2 + var17, var3 + var19, var4 + var18) == Block.glowingObsidian.blockID) {
++								var1.setBlockWithNotify(var2 + var17, var3 + var19, var4 + var18, Block.obsidian.blockID);
++							}
++						}
++					}
++				}
++			}
++		}
++
++	}
++
++	private ItemStack loot(Random var1) {
++		switch(var1.nextInt(14)) {
++		case 0: case 1: case 2: return new ItemStack(Item.lightStoneDust, 1 + var1.nextInt(3));
++		case 3: return new ItemStack(Block.cactus, 1);
++		case 4: return new ItemStack(Item.reed, 1 + var1.nextInt(2));
++		case 5: return new ItemStack(Item.arrow, 2 + var1.nextInt(4));
++		case 6: return new ItemStack(Item.feather, 1 + var1.nextInt(2));
++		case 7: return new ItemStack(Item.bone, 1 + var1.nextInt(2));
++		case 8: return new ItemStack(Item.bowlEmpty, 1);
++		case 9: return new ItemStack(Item.book, 1);
++		case 10: return new ItemStack(var1.nextBoolean() ? Block.mushroomBrown : Block.mushroomRed, 1);
++		case 11: return new ItemStack(Item.painting, 1);
++		case 12: return new ItemStack(Block.glowStone, 1);
++		default: return new ItemStack(Item.seeds, 1 + var1.nextInt(2));
++		}
++	}
++
++	public void randomDisplayTick(World var1, int var2, int var3, int var4, Random var5) {
++		int var6 = var1.getBlockMetadata(var2, var3, var4);
++		if(var6 >= 1 && var6 < 15) {
++			for(int var7 = 0; var7 < 4; ++var7) {
++				var1.spawnParticle("flame", (double)var2 + var5.nextDouble(), (double)var3 + var5.nextDouble(), (double)var4 + var5.nextDouble(), 0.0D, 0.02D, 0.0D);
++			}
++		}
++
++	}
++}
+diff --git a/src/net/minecraft/src/BlockRubyOre.java b/src/net/minecraft/src/BlockRubyOre.java
+new file mode 100644
+index 0000000..b5f0f6f
+--- /dev/null
++++ b/src/net/minecraft/src/BlockRubyOre.java
+@@ -0,0 +1,13 @@
++package net.minecraft.src;
++
++import java.util.Random;
++
++public class BlockRubyOre extends Block {
++	public BlockRubyOre(int var1, int var2) {
++		super(var1, var2, Material.rock);
++	}
++
++	public int idDropped(int var1, Random var2) {
++		return this.blockID == 248 ? Item.ruby.shiftedIndex : Item.emerald.shiftedIndex;
++	}
++}
+diff --git a/src/net/minecraft/src/BlockSand.java b/src/net/minecraft/src/BlockSand.java
+index 8670b44..7a3e802 100644
+--- a/src/net/minecraft/src/BlockSand.java
++++ b/src/net/minecraft/src/BlockSand.java
+@@ -22,7 +22,7 @@ public class BlockSand extends Block {
+ 	}
+ 
+ 	private void tryToFall(World var1, int var2, int var3, int var4) {
+-		if(canFallBelow(var1, var2, var3 - 1, var4) && var3 >= 0) {
++		if(canFallBelow(var1, var2, var3 - 1, var4) && var3 >= 0 && !(var1.worldProvider instanceof WorldProviderSky)) {
+ 			byte var8 = 32;
+ 			if(!fallInstantly && var1.checkChunksExist(var2 - var8, var3 - var8, var4 - var8, var2 + var8, var3 + var8, var4 + var8)) {
+ 				EntityFallingSand var9 = new EntityFallingSand(var1, (double)((float)var2 + 0.5F), (double)((float)var3 + 0.5F), (double)((float)var4 + 0.5F), this.blockID);
+diff --git a/src/net/minecraft/src/ChunkProviderGenerate.java b/src/net/minecraft/src/ChunkProviderGenerate.java
+index 89b4b6d..ee86bb9 100644
+--- a/src/net/minecraft/src/ChunkProviderGenerate.java
++++ b/src/net/minecraft/src/ChunkProviderGenerate.java
+@@ -386,11 +386,22 @@ public class ChunkProviderGenerate implements IChunkProvider {
+ 			(new WorldGenMinable(Block.oreGold.blockID, 8)).generate(this.worldObj, this.rand, var14, var15, var16);
+ 		}
+ 
++		Random pbOre = new Random(this.worldObj.getRandomSeed() ^ ((long)var4 * 341873128712L + (long)var5 * 132897987541L) ^ 7501154L);
++
+ 		for(var13 = 0; var13 < 8; ++var13) {
+ 			var14 = var4 + this.rand.nextInt(16);
+ 			var15 = this.rand.nextInt(16);
+ 			var16 = var5 + this.rand.nextInt(16);
+-			(new WorldGenMinable(Block.oreRedstone.blockID, 7)).generate(this.worldObj, this.rand, var14, var15, var16);
++			(new WorldGenMinable(pbOre.nextInt(3) == 0 ? Block.oreRuby.blockID : Block.stone.blockID, 7)).generate(this.worldObj, this.rand, var14, var15, var16);
++		}
++
++		for(int pbE = 0; pbE < 3; ++pbE) {
++			int pbX = var4 + pbOre.nextInt(16);
++			int pbY = 4 + pbOre.nextInt(28);
++			int pbZ = var5 + pbOre.nextInt(16);
++			if(pbOre.nextInt(3) == 0 && this.worldObj.getBlockId(pbX, pbY, pbZ) == Block.stone.blockID) {
++				this.worldObj.setBlock(pbX, pbY, pbZ, Block.oreEmerald.blockID);
++			}
+ 		}
+ 
+ 		for(var13 = 0; var13 < 1; ++var13) {
+@@ -559,6 +570,15 @@ public class ChunkProviderGenerate implements IChunkProvider {
+ 			(new WorldGenPumpkin()).generate(this.worldObj, this.rand, var17, var25, var19);
+ 		}
+ 
++		Random pbRand = new Random(this.worldObj.getRandomSeed() ^ ((long)var4 * 341873128712L + (long)var5 * 132897987541L) ^ 0x6D656C6F6EL);
++		if(pbRand.nextInt(2) == 0) {
++			(new WorldGenFlowers(Block.blueRose.blockID)).generate(this.worldObj, pbRand, var4 + pbRand.nextInt(16) + 8, pbRand.nextInt(128), var5 + pbRand.nextInt(16) + 8);
++		}
++
++		if((var6 == BiomeGenBase.forest || var6 == BiomeGenBase.rainforest || var6 == BiomeGenBase.seasonalForest) && pbRand.nextInt(24) == 0) {
++			(new WorldGenMelon()).generate(this.worldObj, pbRand, var4 + pbRand.nextInt(16) + 8, this.worldObj.getHeightValue(var4 + 8, var5 + 8), var5 + pbRand.nextInt(16) + 8);
++		}
++
+ 		var17 = 0;
+ 		if(var6 == BiomeGenBase.desert) {
+ 			var17 += 10;
+diff --git a/src/net/minecraft/src/CraftingManager.java b/src/net/minecraft/src/CraftingManager.java
+index 058cb43..bbf3cef 100644
+--- a/src/net/minecraft/src/CraftingManager.java
++++ b/src/net/minecraft/src/CraftingManager.java
+@@ -21,6 +21,14 @@ public class CraftingManager {
+ 		(new RecipesCrafting()).addRecipes(this);
+ 		(new RecipesArmor()).addRecipes(this);
+ 		(new RecipesDyes()).addRecipes(this);
++		this.addRecipe(new ItemStack(Block.melonBlock, 1), new Object[]{"###", "###", "###", Character.valueOf('#'), Item.melon});
++		this.addShapelessRecipe(new ItemStack(Block.glowingObsidian, 1), new Object[]{Block.obsidian, Item.bucketLava});
++		this.addRecipe(new ItemStack(Block.reactorCore, 1), new Object[]{"I#I", "I#I", "I#I", Character.valueOf('I'), Item.ingotIron, Character.valueOf('#'), Item.diamond});
++		this.addRecipe(new ItemStack(Block.blockRuby, 1), new Object[]{"###", "###", "###", Character.valueOf('#'), Item.ruby});
++		this.addRecipe(new ItemStack(Item.ruby, 9), new Object[]{"#", Character.valueOf('#'), Block.blockRuby});
++		this.addRecipe(new ItemStack(Block.blockEmerald, 1), new Object[]{"###", "###", "###", Character.valueOf('#'), Item.emerald});
++		this.addRecipe(new ItemStack(Item.emerald, 9), new Object[]{"#", Character.valueOf('#'), Block.blockEmerald});
++		this.addRecipe(new ItemStack(Item.quiver, 1, ItemQuiver.CAPACITY), new Object[]{"LS", "L ", "L ", Character.valueOf('L'), Item.leather, Character.valueOf('S'), Item.silk});
+ 		this.addRecipe(new ItemStack(Item.paper, 3), new Object[]{"###", Character.valueOf('#'), Item.reed});
+ 		this.addRecipe(new ItemStack(Item.book, 1), new Object[]{"#", "#", "#", Character.valueOf('#'), Item.paper});
+ 		this.addRecipe(new ItemStack(Block.fence, 2), new Object[]{"###", "###", Character.valueOf('#'), Item.stick});
+@@ -78,6 +86,13 @@ public class CraftingManager {
+ 		this.addRecipe(new ItemStack(Block.pistonBase, 1), new Object[]{"TTT", "#X#", "#R#", Character.valueOf('#'), Block.cobblestone, Character.valueOf('X'), Item.ingotIron, Character.valueOf('R'), Item.redstone, Character.valueOf('T'), Block.planks});
+ 		this.addRecipe(new ItemStack(Block.pistonStickyBase, 1), new Object[]{"S", "P", Character.valueOf('S'), Item.slimeBall, Character.valueOf('P'), Block.pistonBase});
+ 		this.addRecipe(new ItemStack(Item.bed, 1), new Object[]{"###", "XXX", Character.valueOf('#'), Block.cloth, Character.valueOf('X'), Block.planks});
++		for(int pbI = this.recipes.size() - 1; pbI >= 0; --pbI) {
++			ItemStack pbOut = ((IRecipe)this.recipes.get(pbI)).getRecipeOutput();
++			if(pbOut != null && PocketBeta.isBanned(pbOut.itemID)) {
++				this.recipes.remove(pbI);
++			}
++		}
++
+ 		Collections.sort(this.recipes, new RecipeSorter(this));
+ 		System.out.println(this.recipes.size() + " recipes");
+ 	}
+diff --git a/src/net/minecraft/src/Entity.java b/src/net/minecraft/src/Entity.java
+index 5f4ef5d..5ecee0b 100644
+--- a/src/net/minecraft/src/Entity.java
++++ b/src/net/minecraft/src/Entity.java
+@@ -445,7 +445,7 @@ public abstract class Entity {
+ 				}
+ 
+ 				if(this.distanceWalkedModified > (float)this.nextStepDistance && var28 > 0) {
+-					++this.nextStepDistance;
++					this.nextStepDistance = (int)this.distanceWalkedModified + 1;
+ 					StepSound var29 = Block.blocksList[var28].stepSound;
+ 					if(this.worldObj.getBlockId(var38, var26 + 1, var39) == Block.snow.blockID) {
+ 						var29 = Block.snow.stepSound;
+diff --git a/src/net/minecraft/src/EntityChicken.java b/src/net/minecraft/src/EntityChicken.java
+index 79a0021..5919c30 100644
+--- a/src/net/minecraft/src/EntityChicken.java
++++ b/src/net/minecraft/src/EntityChicken.java
+@@ -74,4 +74,9 @@ public class EntityChicken extends EntityAnimal {
+ 	protected int getDropItemId() {
+ 		return Item.feather.shiftedIndex;
+ 	}
++
++	protected void dropFewItems() {
++		super.dropFewItems();
++		this.dropItem(this.fire > 0 ? Item.chickenCooked.shiftedIndex : Item.chickenRaw.shiftedIndex, 1);
++	}
+ }
+diff --git a/src/net/minecraft/src/EntityCow.java b/src/net/minecraft/src/EntityCow.java
+index 87c6cb9..b64a402 100644
+--- a/src/net/minecraft/src/EntityCow.java
++++ b/src/net/minecraft/src/EntityCow.java
+@@ -35,6 +35,16 @@ public class EntityCow extends EntityAnimal {
+ 		return Item.leather.shiftedIndex;
+ 	}
+ 
++	protected void dropFewItems() {
++		super.dropFewItems();
++		int var1 = 1 + this.rand.nextInt(3);
++
++		for(int var2 = 0; var2 < var1; ++var2) {
++			this.dropItem(this.fire > 0 ? Item.beefCooked.shiftedIndex : Item.beefRaw.shiftedIndex, 1);
++		}
++
++	}
++
+ 	public boolean interact(EntityPlayer var1) {
+ 		ItemStack var2 = var1.inventory.getCurrentItem();
+ 		if(var2 != null && var2.itemID == Item.bucketEmpty.shiftedIndex) {
+diff --git a/src/net/minecraft/src/EntityCreeper.java b/src/net/minecraft/src/EntityCreeper.java
+index ab1a4fb..e38574b 100644
+--- a/src/net/minecraft/src/EntityCreeper.java
++++ b/src/net/minecraft/src/EntityCreeper.java
+@@ -81,7 +81,7 @@ public class EntityCreeper extends EntityMob {
+ 	public void onDeath(Entity var1) {
+ 		super.onDeath(var1);
+ 		if(var1 instanceof EntitySkeleton) {
+-			this.dropItem(Item.record13.shiftedIndex + this.rand.nextInt(2), 1);
++			this.dropItem(Item.gunpowder.shiftedIndex, 1 + this.rand.nextInt(2));
+ 		}
+ 
+ 	}
+diff --git a/src/net/minecraft/src/EntityLiving.java b/src/net/minecraft/src/EntityLiving.java
+index 23032ca..f2d72f7 100644
+--- a/src/net/minecraft/src/EntityLiving.java
++++ b/src/net/minecraft/src/EntityLiving.java
+@@ -486,7 +486,7 @@ public abstract class EntityLiving extends Entity {
+ 			}
+ 
+ 			float var9 = 0.16277136F / (var8 * var8 * var8);
+-			this.moveFlying(var1, var2, this.onGround ? 0.1F * var9 : 0.02F);
++			this.moveFlying(var1, var2, this.onGround ? this.getGroundSpeed() * var9 : this.getAirSpeed());
+ 			var8 = 0.91F;
+ 			if(this.onGround) {
+ 				var8 = 546.0F * 0.1F * 0.1F * 0.1F;
+@@ -656,6 +656,14 @@ public abstract class EntityLiving extends Entity {
+ 		return this.health <= 0;
+ 	}
+ 
++	protected float getGroundSpeed() {
++		return 0.1F;
++	}
++
++	protected float getAirSpeed() {
++		return 0.02F;
++	}
++
+ 	protected void jump() {
+ 		this.motionY = (double)0.42F;
+ 	}
+diff --git a/src/net/minecraft/src/EntityMob.java b/src/net/minecraft/src/EntityMob.java
+index 38dd119..f718679 100644
+--- a/src/net/minecraft/src/EntityMob.java
++++ b/src/net/minecraft/src/EntityMob.java
+@@ -27,7 +27,7 @@ public class EntityMob extends EntityCreature implements IMob {
+ 
+ 	protected Entity findPlayerToAttack() {
+ 		EntityPlayer var1 = this.worldObj.getClosestPlayerToEntity(this, 16.0D);
+-		return var1 != null && this.canEntityBeSeen(var1) ? var1 : null;
++		return var1 != null && !PocketBeta.isCreative(this.worldObj) && this.canEntityBeSeen(var1) ? var1 : null;
+ 	}
+ 
+ 	public boolean attackEntityFrom(Entity var1, int var2) {
+diff --git a/src/net/minecraft/src/EntityPigZombie.java b/src/net/minecraft/src/EntityPigZombie.java
+index 0a1c1de..efa937c 100644
+--- a/src/net/minecraft/src/EntityPigZombie.java
++++ b/src/net/minecraft/src/EntityPigZombie.java
+@@ -64,6 +64,11 @@ public class EntityPigZombie extends EntityZombie {
+ 		return super.attackEntityFrom(var1, var2);
+ 	}
+ 
++	public void pbProvoke(Entity var1) {
++		this.becomeAngryAt(var1);
++		this.angerLevel = 1200;
++	}
++
+ 	private void becomeAngryAt(Entity var1) {
+ 		this.playerToAttack = var1;
+ 		this.angerLevel = 400 + this.rand.nextInt(400);
+diff --git a/src/net/minecraft/src/EntityPlayer.java b/src/net/minecraft/src/EntityPlayer.java
+index 0a42dd1..2a759c3 100644
+--- a/src/net/minecraft/src/EntityPlayer.java
++++ b/src/net/minecraft/src/EntityPlayer.java
+@@ -33,9 +33,17 @@ public abstract class EntityPlayer extends EntityLiving {
+ 	public int timeUntilPortal = 20;
+ 	protected boolean inPortal = false;
+ 	public float timeInPortal;
++	public int portalTarget = -1;
+ 	public float prevTimeInPortal;
+ 	private int damageRemainder = 0;
+ 	public EntityFish fishEntity = null;
++	public boolean isFlying = false;
++	public boolean isSprinting = false;
++	public int foodLevel = 20;
++	public int prevFoodLevel = 20;
++	public float foodSaturation = 5.0F;
++	public float foodExhaustion = 0.0F;
++	private int foodTimer = 0;
+ 
+ 	public EntityPlayer(World var1) {
+ 		super(var1);
+@@ -170,6 +178,15 @@ public abstract class EntityPlayer extends EntityLiving {
+ 	}
+ 
+ 	public void onLivingUpdate() {
++		if(!PocketBeta.isCreative(this.worldObj)) {
++			this.isFlying = false;
++		}
++
++		if(this.isFlying && this.onGround) {
++			this.isFlying = false;
++		}
++
++		this.updateFood();
+ 		if(this.worldObj.difficultySetting == 0 && this.health < 20 && this.ticksExisted % 20 * 12 == 0) {
+ 			this.heal(1);
+ 		}
+@@ -307,6 +324,14 @@ public abstract class EntityPlayer extends EntityLiving {
+ 
+ 	public void readEntityFromNBT(NBTTagCompound var1) {
+ 		super.readEntityFromNBT(var1);
++		if(var1.hasKey("foodLevel")) {
++			this.foodLevel = var1.getInteger("foodLevel");
++			this.foodSaturation = var1.getFloat("foodSaturationLevel");
++			this.foodExhaustion = var1.getFloat("foodExhaustionLevel");
++			this.foodTimer = var1.getInteger("foodTickTimer");
++		}
++
++		this.isFlying = var1.getBoolean("flying");
+ 		NBTTagList var2 = var1.getTagList("Inventory");
+ 		this.inventory.readFromNBT(var2);
+ 		this.dimension = var1.getInteger("Dimension");
+@@ -325,6 +350,11 @@ public abstract class EntityPlayer extends EntityLiving {
+ 
+ 	public void writeEntityToNBT(NBTTagCompound var1) {
+ 		super.writeEntityToNBT(var1);
++		var1.setInteger("foodLevel", this.foodLevel);
++		var1.setFloat("foodSaturationLevel", this.foodSaturation);
++		var1.setFloat("foodExhaustionLevel", this.foodExhaustion);
++		var1.setInteger("foodTickTimer", this.foodTimer);
++		var1.setBoolean("flying", this.isFlying);
+ 		var1.setTag("Inventory", this.inventory.writeToNBT(new NBTTagList()));
+ 		var1.setInteger("Dimension", this.dimension);
+ 		var1.setBoolean("Sleeping", this.sleeping);
+@@ -356,6 +386,10 @@ public abstract class EntityPlayer extends EntityLiving {
+ 
+ 	public boolean attackEntityFrom(Entity var1, int var2) {
+ 		this.entityAge = 0;
++		if(PocketBeta.isCreative(this.worldObj) && this.posY > -64.0D) {
++			return false;
++		}
++
+ 		if(this.health <= 0) {
+ 			return false;
+ 		} else {
+@@ -390,6 +424,7 @@ public abstract class EntityPlayer extends EntityLiving {
+ 				}
+ 
+ 				this.addStat(StatList.damageTakenStat, var2);
++				this.addExhaustion(0.3F);
+ 				return super.attackEntityFrom(var1, var2);
+ 			}
+ 		}
+@@ -486,6 +521,7 @@ public abstract class EntityPlayer extends EntityLiving {
+ 	}
+ 
+ 	public void attackTargetEntityWithCurrentItem(Entity var1) {
++		this.addExhaustion(0.3F);
+ 		int var2 = this.inventory.getDamageVsEntity(var1);
+ 		if(var2 > 0) {
+ 			if(this.motionY < 0.0D) {
+@@ -716,10 +752,25 @@ public abstract class EntityPlayer extends EntityLiving {
+ 
+ 	protected void jump() {
+ 		super.jump();
++		if(this.isSprinting) {
++			float var1 = this.rotationYaw * 0.017453292F;
++			this.motionX -= (double)(MathHelper.sin(var1) * 0.2F);
++			this.motionZ += (double)(MathHelper.cos(var1) * 0.2F);
++		}
++
++		this.addExhaustion(this.isSprinting ? 0.8F : 0.2F);
+ 		this.addStat(StatList.jumpStat, 1);
+ 	}
+ 
+ 	public void moveEntityWithHeading(float var1, float var2) {
++		if(this.isFlying) {
++			double var9 = this.motionY;
++			super.moveEntityWithHeading(var1, var2);
++			this.motionY = var9 * 0.6D;
++			this.fallDistance = 0.0F;
++			return;
++		}
++
+ 		double var3 = this.posX;
+ 		double var5 = this.posY;
+ 		double var7 = this.posZ;
+@@ -734,11 +785,13 @@ public abstract class EntityPlayer extends EntityLiving {
+ 				var7 = Math.round(MathHelper.sqrt_double(var1 * var1 + var3 * var3 + var5 * var5) * 100.0F);
+ 				if(var7 > 0) {
+ 					this.addStat(StatList.distanceDoveStat, var7);
++					this.addExhaustion(0.015F * (float)var7 * 0.01F);
+ 				}
+ 			} else if(this.isInWater()) {
+ 				var7 = Math.round(MathHelper.sqrt_double(var1 * var1 + var5 * var5) * 100.0F);
+ 				if(var7 > 0) {
+ 					this.addStat(StatList.distanceSwumStat, var7);
++					this.addExhaustion(0.015F * (float)var7 * 0.01F);
+ 				}
+ 			} else if(this.isOnLadder()) {
+ 				if(var3 > 0.0D) {
+@@ -748,6 +801,7 @@ public abstract class EntityPlayer extends EntityLiving {
+ 				var7 = Math.round(MathHelper.sqrt_double(var1 * var1 + var5 * var5) * 100.0F);
+ 				if(var7 > 0) {
+ 					this.addStat(StatList.distanceWalkedStat, var7);
++					this.addExhaustion((this.isSprinting ? 0.1F : 0.01F) * (float)var7 * 0.01F);
+ 				}
+ 			} else {
+ 				var7 = Math.round(MathHelper.sqrt_double(var1 * var1 + var5 * var5) * 100.0F);
+@@ -811,4 +865,65 @@ public abstract class EntityPlayer extends EntityLiving {
+ 			this.inPortal = true;
+ 		}
+ 	}
++
++	public void addExhaustion(float var1) {
++		if(PocketBeta.hungerOn(this.worldObj)) {
++			this.foodExhaustion = Math.min(this.foodExhaustion + var1, 40.0F);
++		}
++
++	}
++
++	public boolean canEat() {
++		return this.foodLevel < 20;
++	}
++
++	public void eatFood(int var1, float var2) {
++		this.foodLevel = Math.min(var1 + this.foodLevel, 20);
++		this.foodSaturation = Math.min(this.foodSaturation + (float)var1 * var2 * 2.0F, (float)this.foodLevel);
++	}
++
++	protected void updateFood() {
++		if(this.worldObj.multiplayerWorld || !PocketBeta.hungerOn(this.worldObj) || this.health <= 0) {
++			return;
++		}
++
++		this.prevFoodLevel = this.foodLevel;
++		if(this.foodExhaustion > 4.0F) {
++			this.foodExhaustion -= 4.0F;
++			if(this.foodSaturation > 0.0F) {
++				this.foodSaturation = Math.max(this.foodSaturation - 1.0F, 0.0F);
++			} else if(this.worldObj.difficultySetting > 0) {
++				this.foodLevel = Math.max(this.foodLevel - 1, 0);
++			}
++		}
++
++		if(this.foodLevel >= 18 && this.health < 20) {
++			++this.foodTimer;
++			if(this.foodTimer >= 80) {
++				this.heal(1);
++				this.addExhaustion(3.0F);
++				this.foodTimer = 0;
++			}
++		} else if(this.foodLevel <= 0) {
++			++this.foodTimer;
++			if(this.foodTimer >= 80) {
++				if(this.health > 10 || this.worldObj.difficultySetting >= 3 || this.health > 1 && this.worldObj.difficultySetting >= 2) {
++					this.attackEntityFrom((Entity)null, 1);
++				}
++
++				this.foodTimer = 0;
++			}
++		} else {
++			this.foodTimer = 0;
++		}
++
++	}
++
++	protected float getGroundSpeed() {
++		return this.isSprinting ? 0.13F : 0.1F;
++	}
++
++	protected float getAirSpeed() {
++		return this.isFlying ? (this.isSprinting ? 0.1F : 0.05F) : (this.isSprinting ? 0.026F : 0.02F);
++	}
+ }
+diff --git a/src/net/minecraft/src/EntityPlayerSP.java b/src/net/minecraft/src/EntityPlayerSP.java
+index aa2c07f..cbe0fa7 100644
+--- a/src/net/minecraft/src/EntityPlayerSP.java
++++ b/src/net/minecraft/src/EntityPlayerSP.java
+@@ -8,6 +8,10 @@ public class EntityPlayerSP extends EntityPlayer {
+ 	private MouseFilter field_21903_bJ = new MouseFilter();
+ 	private MouseFilter field_21904_bK = new MouseFilter();
+ 	private MouseFilter field_21902_bL = new MouseFilter();
++	private int jumpTapTimer = 0;
++	private int forwardTapTimer = 0;
++	private boolean prevJump = false;
++	private boolean prevForward = false;
+ 
+ 	public EntityPlayerSP(Minecraft var1, World var2, Session var3, int var4) {
+ 		super(var2);
+@@ -76,6 +80,7 @@ public class EntityPlayerSP extends EntityPlayer {
+ 		}
+ 
+ 		this.movementInput.updatePlayerMoveState(this);
++		this.updateFlyAndSprint();
+ 		if(this.movementInput.sneak && this.ySize < 0.2F) {
+ 			this.ySize = 0.2F;
+ 		}
+@@ -87,6 +92,57 @@ public class EntityPlayerSP extends EntityPlayer {
+ 		super.onLivingUpdate();
+ 	}
+ 
++	private void updateFlyAndSprint() {
++		boolean var1 = this.movementInput.jump;
++		if(this.jumpTapTimer > 0) {
++			--this.jumpTapTimer;
++		}
++
++		if(var1 && !this.prevJump && PocketBeta.isCreative(this.worldObj)) {
++			if(this.jumpTapTimer > 0) {
++				this.isFlying = !this.isFlying;
++				this.jumpTapTimer = 0;
++			} else {
++				this.jumpTapTimer = 7;
++			}
++		}
++
++		this.prevJump = var1;
++		if(this.isFlying) {
++			if(this.movementInput.sneak) {
++				this.motionY -= 0.15D;
++			}
++
++			if(this.movementInput.jump) {
++				this.motionY += 0.15D;
++			}
++		}
++
++		boolean var2 = this.movementInput.moveForward >= 0.8F;
++		boolean var3 = !PocketBeta.hungerOn(this.worldObj) || this.foodLevel > 6;
++		if(this.forwardTapTimer > 0) {
++			--this.forwardTapTimer;
++		}
++
++		if(var2 && !this.prevForward && !this.isSprinting) {
++			if(this.forwardTapTimer > 0 && var3 && (this.onGround || this.isFlying)) {
++				this.isSprinting = true;
++			} else {
++				this.forwardTapTimer = 7;
++			}
++		}
++
++		if(var2 && !this.isSprinting && var3 && (this.onGround || this.isFlying) && this.mc.currentScreen == null && org.lwjgl.input.Keyboard.isKeyDown(org.lwjgl.input.Keyboard.KEY_LCONTROL)) {
++			this.isSprinting = true;
++		}
++
++		this.prevForward = var2;
++		if(this.isSprinting && (!var2 || !var3 || this.isCollidedHorizontally || this.movementInput.sneak && !this.isFlying || this.isInWater())) {
++			this.isSprinting = false;
++		}
++
++	}
++
+ 	public void resetPlayerKeyState() {
+ 		this.movementInput.resetKeyState();
+ 	}
+diff --git a/src/net/minecraft/src/EntityRenderer.java b/src/net/minecraft/src/EntityRenderer.java
+index 76ac2c1..7eae806 100644
+--- a/src/net/minecraft/src/EntityRenderer.java
++++ b/src/net/minecraft/src/EntityRenderer.java
+@@ -69,7 +69,7 @@ public class EntityRenderer {
+ 		}
+ 
+ 		float var1 = this.mc.theWorld.getLightBrightness(MathHelper.floor_double(this.mc.renderViewEntity.posX), MathHelper.floor_double(this.mc.renderViewEntity.posY), MathHelper.floor_double(this.mc.renderViewEntity.posZ));
+-		float var2 = (float)(3 - this.mc.gameSettings.renderDistance) / 3.0F;
++		float var2 = (float)(3 - PocketBeta.vanillaLevel(this.mc.gameSettings)) / 3.0F;
+ 		float var3 = var1 * (1.0F - var2) + var2;
+ 		this.fogColor1 += (var3 - this.fogColor1) * 0.1F;
+ 		++this.rendererUpdateCount;
+@@ -259,7 +259,7 @@ public class EntityRenderer {
+ 	}
+ 
+ 	private void setupCameraTransform(float var1, int var2) {
+-		this.farPlaneDistance = (float)(256 >> this.mc.gameSettings.renderDistance);
++		this.farPlaneDistance = (float)PocketBeta.viewBlocks(this.mc.gameSettings);
+ 		GL11.glMatrixMode(GL11.GL_PROJECTION);
+ 		GL11.glLoadIdentity();
+ 		float var3 = 0.07F;
+@@ -468,7 +468,7 @@ public class EntityRenderer {
+ 			GL11.glEnable(GL11.GL_CULL_FACE);
+ 			this.setupCameraTransform(var1, var18);
+ 			ClippingHelperImpl.getInstance();
+-			if(this.mc.gameSettings.renderDistance < 2) {
++			if(PocketBeta.vanillaLevel(this.mc.gameSettings) < 2 || this.mc.gameSettings.classicFog) {
+ 				this.setupFog(-1, var1);
+ 				var5.renderSky(var1);
+ 			}
+@@ -786,9 +786,10 @@ public class EntityRenderer {
+ 	}
+ 
+ 	private void updateFogColor(float var1) {
++		PocketBeta.classicFog = this.mc.gameSettings.classicFog;
+ 		World var2 = this.mc.theWorld;
+ 		EntityLiving var3 = this.mc.renderViewEntity;
+-		float var4 = 1.0F / (float)(4 - this.mc.gameSettings.renderDistance);
++		float var4 = 1.0F / (float)(4 - PocketBeta.vanillaLevel(this.mc.gameSettings));
+ 		var4 = 1.0F - (float)Math.pow((double)var4, 0.25D);
+ 		Vec3D var5 = var2.func_4079_a(this.mc.renderViewEntity, var1);
+ 		float var6 = (float)var5.xCoord;
+@@ -833,6 +834,18 @@ public class EntityRenderer {
+ 			this.fogColorRed = 0.6F;
+ 			this.fogColorGreen = 0.1F;
+ 			this.fogColorBlue = 0.0F;
++		} else {
++			double pbY = (var3.lastTickPosY + (var3.posY - var3.lastTickPosY) * (double)var1) * 0.03125D;
++			if(pbY < 1.0D && !var2.worldProvider.hasNoSky && !var2.worldProvider.isNether) {
++				if(pbY < 0.0D) {
++					pbY = 0.0D;
++				}
++
++				pbY *= pbY;
++				this.fogColorRed = (float)((double)this.fogColorRed * pbY);
++				this.fogColorGreen = (float)((double)this.fogColorGreen * pbY);
++				this.fogColorBlue = (float)((double)this.fogColorBlue * pbY);
++			}
+ 		}
+ 
+ 		var12 = this.fogColor2 + (this.fogColor1 - this.fogColor2) * var1;
+@@ -897,11 +910,18 @@ public class EntityRenderer {
+ 			}
+ 		} else {
+ 			GL11.glFogi(GL11.GL_FOG_MODE, GL11.GL_LINEAR);
+-			GL11.glFogf(GL11.GL_FOG_START, this.farPlaneDistance * 0.25F);
+-			GL11.glFogf(GL11.GL_FOG_END, this.farPlaneDistance);
++			float pbEnd = this.farPlaneDistance;
++			float pbVoid = PocketBeta.voidFactor(this.mc.theWorld, var3, var2);
++			if(pbVoid < 1.0F) {
++				pbEnd = Math.min(pbEnd, Math.max(5.0F, 100.0F * pbVoid));
++			}
++
++			boolean pbClassic = this.mc.gameSettings.classicFog;
++			GL11.glFogf(GL11.GL_FOG_START, pbClassic && pbVoid >= 1.0F ? 0.0F : pbEnd * (pbVoid < 1.0F ? 0.8F : 0.25F));
++			GL11.glFogf(GL11.GL_FOG_END, pbEnd);
+ 			if(var1 < 0) {
+ 				GL11.glFogf(GL11.GL_FOG_START, 0.0F);
+-				GL11.glFogf(GL11.GL_FOG_END, this.farPlaneDistance * 0.8F);
++				GL11.glFogf(GL11.GL_FOG_END, pbEnd * 0.8F);
+ 			}
+ 
+ 			if(GLContext.getCapabilities().GL_NV_fog_distance) {
+diff --git a/src/net/minecraft/src/EntitySpider.java b/src/net/minecraft/src/EntitySpider.java
+index 372949e..17a3101 100644
+--- a/src/net/minecraft/src/EntitySpider.java
++++ b/src/net/minecraft/src/EntitySpider.java
+@@ -18,7 +18,7 @@ public class EntitySpider extends EntityMob {
+ 
+ 	protected Entity findPlayerToAttack() {
+ 		float var1 = this.getEntityBrightness(1.0F);
+-		if(var1 < 0.5F) {
++		if(var1 < 0.5F && !PocketBeta.isCreative(this.worldObj)) {
+ 			double var2 = 16.0D;
+ 			return this.worldObj.getClosestPlayerToEntity(this, var2);
+ 		} else {
+diff --git a/src/net/minecraft/src/EntityVoidFX.java b/src/net/minecraft/src/EntityVoidFX.java
+new file mode 100644
+index 0000000..6ad4de6
+--- /dev/null
++++ b/src/net/minecraft/src/EntityVoidFX.java
+@@ -0,0 +1,29 @@
++package net.minecraft.src;
++
++public class EntityVoidFX extends EntityFX {
++	public EntityVoidFX(World var1, double var2, double var4, double var6) {
++		super(var1, var2, var4 - 0.125D, var6, 0.0D, 0.0D, 0.0D);
++		this.particleRed = 0.4F;
++		this.particleGreen = 0.4F;
++		this.particleBlue = 0.7F;
++		this.particleTextureIndex = 0;
++		this.setSize(0.01F, 0.01F);
++		this.particleScale *= this.rand.nextFloat() * 0.6F + 0.2F;
++		this.motionX = 0.0D;
++		this.motionY = 0.0D;
++		this.motionZ = 0.0D;
++		this.particleMaxAge = (int)(16.0D / (Math.random() * 0.8D + 0.2D));
++		this.noClip = true;
++	}
++
++	public void onUpdate() {
++		this.prevPosX = this.posX;
++		this.prevPosY = this.posY;
++		this.prevPosZ = this.posZ;
++		this.moveEntity(this.motionX, this.motionY, this.motionZ);
++		if(this.particleMaxAge-- <= 0) {
++			this.setEntityDead();
++		}
++
++	}
++}
+diff --git a/src/net/minecraft/src/EnumOptions.java b/src/net/minecraft/src/EnumOptions.java
+index 00b715a..1412140 100644
+--- a/src/net/minecraft/src/EnumOptions.java
++++ b/src/net/minecraft/src/EnumOptions.java
+@@ -13,7 +13,9 @@ public enum EnumOptions {
+ 	DIFFICULTY("options.difficulty", false, false),
+ 	GRAPHICS("options.graphics", false, false),
+ 	AMBIENT_OCCLUSION("options.ao", false, true),
+-	GUI_SCALE("options.guiScale", false, false);
++	GUI_SCALE("options.guiScale", false, false),
++	FOG_STYLE("options.fogStyle", false, false),
++	CLASSIC_AO("options.classicAO", false, false);
+ 
+ 	private final boolean enumFloat;
+ 	private final boolean enumBoolean;
+diff --git a/src/net/minecraft/src/FurnaceRecipes.java b/src/net/minecraft/src/FurnaceRecipes.java
+index f658086..98fadae 100644
+--- a/src/net/minecraft/src/FurnaceRecipes.java
++++ b/src/net/minecraft/src/FurnaceRecipes.java
+@@ -13,6 +13,8 @@ public class FurnaceRecipes {
+ 
+ 	private FurnaceRecipes() {
+ 		this.addSmelting(Block.oreIron.blockID, new ItemStack(Item.ingotIron));
++		this.addSmelting(Item.beefRaw.shiftedIndex, new ItemStack(Item.beefCooked));
++		this.addSmelting(Item.chickenRaw.shiftedIndex, new ItemStack(Item.chickenCooked));
+ 		this.addSmelting(Block.oreGold.blockID, new ItemStack(Item.ingotGold));
+ 		this.addSmelting(Block.oreDiamond.blockID, new ItemStack(Item.diamond));
+ 		this.addSmelting(Block.sand.blockID, new ItemStack(Block.glass));
+diff --git a/src/net/minecraft/src/GameSettings.java b/src/net/minecraft/src/GameSettings.java
+index 1d57af2..8db04a9 100644
+--- a/src/net/minecraft/src/GameSettings.java
++++ b/src/net/minecraft/src/GameSettings.java
+@@ -24,6 +24,8 @@ public class GameSettings {
+ 	public int limitFramerate = 1;
+ 	public boolean fancyGraphics = true;
+ 	public boolean ambientOcclusion = true;
++	public boolean classicFog = true;
++	public boolean classicAO = true;
+ 	public String skin = "Default";
+ 	public KeyBinding keyBindForward = new KeyBinding("key.forward", 17);
+ 	public KeyBinding keyBindLeft = new KeyBinding("key.left", 30);
+@@ -54,6 +56,7 @@ public class GameSettings {
+ 		this.mc = var1;
+ 		this.optionsFile = new File(var2, "options.txt");
+ 		this.loadOptions();
++		PocketBeta.classicAO = this.classicAO;
+ 	}
+ 
+ 	public GameSettings() {
+@@ -96,7 +99,7 @@ public class GameSettings {
+ 		}
+ 
+ 		if(var1 == EnumOptions.RENDER_DISTANCE) {
+-			this.renderDistance = this.renderDistance + var2 & 3;
++			this.renderDistance = (this.renderDistance + var2) % PocketBeta.VIEW_BLOCKS.length;
+ 		}
+ 
+ 		if(var1 == EnumOptions.GUI_SCALE) {
+@@ -130,6 +133,16 @@ public class GameSettings {
+ 			this.mc.renderGlobal.loadRenderers();
+ 		}
+ 
++		if(var1 == EnumOptions.CLASSIC_AO) {
++			this.classicAO = !this.classicAO;
++			PocketBeta.classicAO = this.classicAO;
++			this.mc.renderGlobal.loadRenderers();
++		}
++
++		if(var1 == EnumOptions.FOG_STYLE) {
++			this.classicFog = !this.classicFog;
++		}
++
+ 		if(var1 == EnumOptions.AMBIENT_OCCLUSION) {
+ 			this.ambientOcclusion = !this.ambientOcclusion;
+ 			this.mc.renderGlobal.loadRenderers();
+@@ -169,7 +182,7 @@ public class GameSettings {
+ 			boolean var4 = this.getOptionOrdinalValue(var1);
+ 			return var4 ? var3 + var2.translateKey("options.on") : var3 + var2.translateKey("options.off");
+ 		} else {
+-			return var1 == EnumOptions.RENDER_DISTANCE ? var3 + var2.translateKey(RENDER_DISTANCES[this.renderDistance]) : (var1 == EnumOptions.DIFFICULTY ? var3 + var2.translateKey(DIFFICULTIES[this.difficulty]) : (var1 == EnumOptions.GUI_SCALE ? var3 + var2.translateKey(GUISCALES[this.guiScale]) : (var1 == EnumOptions.FRAMERATE_LIMIT ? var3 + StatCollector.translateToLocal(LIMIT_FRAMERATES[this.limitFramerate]) : (var1 == EnumOptions.GRAPHICS ? (this.fancyGraphics ? var3 + var2.translateKey("options.graphics.fancy") : var3 + var2.translateKey("options.graphics.fast")) : var3))));
++			return var1 == EnumOptions.CLASSIC_AO ? var3 + (this.classicAO ? "Classic" : "Off") : var1 == EnumOptions.FOG_STYLE ? var3 + (this.classicFog ? "Classic" : "Beta") : var1 == EnumOptions.RENDER_DISTANCE ? var3 + PocketBeta.VIEW_NAMES[PocketBeta.viewIndex(this)] : (var1 == EnumOptions.DIFFICULTY ? var3 + var2.translateKey(DIFFICULTIES[this.difficulty]) : (var1 == EnumOptions.GUI_SCALE ? var3 + var2.translateKey(GUISCALES[this.guiScale]) : (var1 == EnumOptions.FRAMERATE_LIMIT ? var3 + StatCollector.translateToLocal(LIMIT_FRAMERATES[this.limitFramerate]) : (var1 == EnumOptions.GRAPHICS ? (this.fancyGraphics ? var3 + var2.translateKey("options.graphics.fancy") : var3 + var2.translateKey("options.graphics.fast")) : var3))));
+ 		}
+ 	}
+ 
+@@ -211,6 +224,14 @@ public class GameSettings {
+ 						this.renderDistance = Integer.parseInt(var3[1]);
+ 					}
+ 
++					if(var3[0].equals("classicAO")) {
++						this.classicAO = var3[1].equals("true");
++					}
++
++					if(var3[0].equals("classicFog")) {
++						this.classicFog = var3[1].equals("true");
++					}
++
+ 					if(var3[0].equals("guiScale")) {
+ 						this.guiScale = Integer.parseInt(var3[1]);
+ 					}
+@@ -279,6 +300,8 @@ public class GameSettings {
+ 			var1.println("invertYMouse:" + this.invertMouse);
+ 			var1.println("mouseSensitivity:" + this.mouseSensitivity);
+ 			var1.println("viewDistance:" + this.renderDistance);
++			var1.println("classicFog:" + this.classicFog);
++			var1.println("classicAO:" + this.classicAO);
+ 			var1.println("guiScale:" + this.guiScale);
+ 			var1.println("bobView:" + this.viewBobbing);
+ 			var1.println("anaglyph3d:" + this.anaglyph);
+diff --git a/src/net/minecraft/src/GuiCreateWorld.java b/src/net/minecraft/src/GuiCreateWorld.java
+index 308e033..d1e2c73 100644
+--- a/src/net/minecraft/src/GuiCreateWorld.java
++++ b/src/net/minecraft/src/GuiCreateWorld.java
+@@ -9,6 +9,10 @@ public class GuiCreateWorld extends GuiScreen {
+ 	private GuiTextField textboxSeed;
+ 	private String folderName;
+ 	private boolean createClicked;
++	private int gameType = 0;
++	private boolean hunger = true;
++	private GuiButton buttonMode;
++	private GuiButton buttonHunger;
+ 
+ 	public GuiCreateWorld(GuiScreen var1) {
+ 		this.field_22131_a = var1;
+@@ -23,8 +27,11 @@ public class GuiCreateWorld extends GuiScreen {
+ 		StringTranslate var1 = StringTranslate.getInstance();
+ 		Keyboard.enableRepeatEvents(true);
+ 		this.controlList.clear();
+-		this.controlList.add(new GuiButton(0, this.width / 2 - 100, this.height / 4 + 96 + 12, var1.translateKey("selectWorld.create")));
+-		this.controlList.add(new GuiButton(1, this.width / 2 - 100, this.height / 4 + 120 + 12, var1.translateKey("gui.cancel")));
++		this.controlList.add(new GuiButton(0, this.width / 2 - 100, this.height - 52, var1.translateKey("selectWorld.create")));
++		this.controlList.add(new GuiButton(1, this.width / 2 - 100, this.height - 28, var1.translateKey("gui.cancel")));
++		this.controlList.add(this.buttonMode = new GuiButton(2, this.width / 2 - 100, 154, 98, 20, ""));
++		this.controlList.add(this.buttonHunger = new GuiButton(3, this.width / 2 + 2, 154, 98, 20, ""));
++		this.updateToggleButtons();
+ 		this.textboxWorldName = new GuiTextField(this, this.fontRenderer, this.width / 2 - 100, 60, 200, 20, var1.translateKey("selectWorld.newWorld"));
+ 		this.textboxWorldName.isFocused = true;
+ 		this.textboxWorldName.setMaxStringLength(32);
+@@ -32,6 +39,12 @@ public class GuiCreateWorld extends GuiScreen {
+ 		this.func_22129_j();
+ 	}
+ 
++	private void updateToggleButtons() {
++		this.buttonMode.displayString = "Mode: " + (this.gameType == 1 ? "Creative" : "Survival");
++		this.buttonHunger.displayString = "Hunger: " + (this.hunger ? "On" : "Off");
++		this.buttonHunger.enabled = this.gameType == 0;
++	}
++
+ 	private void func_22129_j() {
+ 		this.folderName = this.textboxWorldName.getText().trim();
+ 		char[] var1 = ChatAllowedCharacters.allowedCharactersArray;
+@@ -63,7 +76,13 @@ public class GuiCreateWorld extends GuiScreen {
+ 
+ 	protected void actionPerformed(GuiButton var1) {
+ 		if(var1.enabled) {
+-			if(var1.id == 1) {
++			if(var1.id == 2) {
++				this.gameType = 1 - this.gameType;
++				this.updateToggleButtons();
++			} else if(var1.id == 3) {
++				this.hunger = !this.hunger;
++				this.updateToggleButtons();
++			} else 			if(var1.id == 1) {
+ 				this.mc.displayGuiScreen(this.field_22131_a);
+ 			} else if(var1.id == 0) {
+ 				this.mc.displayGuiScreen((GuiScreen)null);
+@@ -86,6 +105,8 @@ public class GuiCreateWorld extends GuiScreen {
+ 				}
+ 
+ 				this.mc.playerController = new PlayerControllerSP(this.mc);
++				PocketBeta.pendingGameType = this.gameType;
++				PocketBeta.pendingHunger = this.hunger;
+ 				this.mc.startWorld(this.folderName, this.textboxWorldName.getText(), var2);
+ 				this.mc.displayGuiScreen((GuiScreen)null);
+ 			}
+@@ -122,6 +143,7 @@ public class GuiCreateWorld extends GuiScreen {
+ 		this.drawString(this.fontRenderer, var4.translateKey("selectWorld.resultFolder") + " " + this.folderName, this.width / 2 - 100, 85, 10526880);
+ 		this.drawString(this.fontRenderer, var4.translateKey("selectWorld.enterSeed"), this.width / 2 - 100, 104, 10526880);
+ 		this.drawString(this.fontRenderer, var4.translateKey("selectWorld.seedInfo"), this.width / 2 - 100, 140, 10526880);
++		this.drawCenteredString(this.fontRenderer, this.gameType == 1 ? "Unlimited blocks, flying, no damage" : (this.hunger ? "Gather, craft and keep yourself fed" : "Classic survival without hunger"), this.width / 2, 178, 8421504);
+ 		this.textboxWorldName.drawTextBox();
+ 		this.textboxSeed.drawTextBox();
+ 		super.drawScreen(var1, var2, var3);
+diff --git a/src/net/minecraft/src/GuiIngame.java b/src/net/minecraft/src/GuiIngame.java
+index c5b59ca..f781466 100644
+--- a/src/net/minecraft/src/GuiIngame.java
++++ b/src/net/minecraft/src/GuiIngame.java
+@@ -70,22 +70,24 @@ public class GuiIngame extends Gui {
+ 		int var17;
+ 		if(this.mc.playerController.shouldDrawHUD()) {
+ 			var15 = this.mc.thePlayer.getPlayerArmorValue();
++			boolean pbHunger = PocketBeta.hungerOn(this.mc.theWorld);
++			int pbArmorY = pbHunger ? var7 - 42 : var7 - 32;
+ 
+ 			int var18;
+ 			for(var16 = 0; var16 < 10; ++var16) {
+ 				var17 = var7 - 32;
+ 				if(var15 > 0) {
+-					var18 = var6 / 2 + 91 - var16 * 8 - 9;
++					var18 = pbHunger ? var6 / 2 - 91 + var16 * 8 : var6 / 2 + 91 - var16 * 8 - 9;
+ 					if(var16 * 2 + 1 < var15) {
+-						this.drawTexturedModalRect(var18, var17, 34, 9, 9, 9);
++						this.drawTexturedModalRect(var18, pbArmorY, 34, 9, 9, 9);
+ 					}
+ 
+ 					if(var16 * 2 + 1 == var15) {
+-						this.drawTexturedModalRect(var18, var17, 25, 9, 9, 9);
++						this.drawTexturedModalRect(var18, pbArmorY, 25, 9, 9, 9);
+ 					}
+ 
+ 					if(var16 * 2 + 1 > var15) {
+-						this.drawTexturedModalRect(var18, var17, 16, 9, 9, 9);
++						this.drawTexturedModalRect(var18, pbArmorY, 16, 9, 9, 9);
+ 					}
+ 				}
+ 
+@@ -125,9 +127,30 @@ public class GuiIngame extends Gui {
+ 
+ 				for(var18 = 0; var18 < var16 + var17; ++var18) {
+ 					if(var18 < var16) {
+-						this.drawTexturedModalRect(var6 / 2 - 91 + var18 * 8, var7 - 32 - 9, 16, 18, 9, 9);
++						this.drawTexturedModalRect(pbHunger ? var6 / 2 + 91 - var18 * 8 - 9 : var6 / 2 - 91 + var18 * 8, var7 - 32 - 9, 16, 18, 9, 9);
+ 					} else {
+-						this.drawTexturedModalRect(var6 / 2 - 91 + var18 * 8, var7 - 32 - 9, 25, 18, 9, 9);
++						this.drawTexturedModalRect(pbHunger ? var6 / 2 + 91 - var18 * 8 - 9 : var6 / 2 - 91 + var18 * 8, var7 - 32 - 9, 25, 18, 9, 9);
++					}
++				}
++			}
++
++			if(pbHunger) {
++				int var32 = this.mc.thePlayer.foodLevel;
++
++				for(var16 = 0; var16 < 10; ++var16) {
++					int var33 = var7 - 32;
++					if(this.mc.thePlayer.foodSaturation <= 0.0F && this.updateCounter % (var32 * 3 + 1) == 0) {
++						var33 += this.rand.nextInt(3) - 1;
++					}
++
++					int var34 = var6 / 2 + 91 - var16 * 8 - 9;
++					this.drawTexturedModalRect(var34, var33, 16, 27, 9, 9);
++					if(var16 * 2 + 1 < var32) {
++						this.drawTexturedModalRect(var34, var33, 52, 27, 9, 9);
++					}
++
++					if(var16 * 2 + 1 == var32) {
++						this.drawTexturedModalRect(var34, var33, 61, 27, 9, 9);
+ 					}
+ 				}
+ 			}
+@@ -170,7 +193,7 @@ public class GuiIngame extends Gui {
+ 				GL11.glTranslatef(0.0F, 32.0F, 0.0F);
+ 			}
+ 
+-			var8.drawStringWithShadow("Minecraft Beta 1.7.3 (" + this.mc.debug + ")", 2, 2, 16777215);
++			var8.drawStringWithShadow("Pocket Beta " + PocketBeta.VERSION + " (" + this.mc.debug + ")", 2, 2, 16777215);
+ 			var8.drawStringWithShadow(this.mc.func_6241_m(), 2, 12, 16777215);
+ 			var8.drawStringWithShadow(this.mc.func_6262_n(), 2, 22, 16777215);
+ 			var8.drawStringWithShadow(this.mc.func_6245_o(), 2, 32, 16777215);
+@@ -323,10 +346,11 @@ public class GuiIngame extends Gui {
+ 		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+ 		GL11.glColor4f(1.0F, 1.0F, 1.0F, var1);
+ 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, this.mc.renderEngine.getTexture("/terrain.png"));
+-		float var4 = (float)(Block.portal.blockIndexInTexture % 16) / 16.0F;
+-		float var5 = (float)(Block.portal.blockIndexInTexture / 16) / 16.0F;
+-		float var6 = (float)(Block.portal.blockIndexInTexture % 16 + 1) / 16.0F;
+-		float var7 = (float)(Block.portal.blockIndexInTexture / 16 + 1) / 16.0F;
++		int pbTex = this.mc.thePlayer.portalTarget == 1 || this.mc.thePlayer.dimension == 1 ? Block.skyPortal.blockIndexInTexture : Block.portal.blockIndexInTexture;
++		float var4 = (float)(pbTex % 16) / 16.0F;
++		float var5 = (float)(pbTex / 16) / 16.0F;
++		float var6 = (float)(pbTex % 16 + 1) / 16.0F;
++		float var7 = (float)(pbTex / 16 + 1) / 16.0F;
+ 		Tessellator var8 = Tessellator.instance;
+ 		var8.startDrawingQuads();
+ 		var8.addVertexWithUV(0.0D, (double)var3, -90.0D, (double)var4, (double)var7);
+diff --git a/src/net/minecraft/src/GuiIngameMenu.java b/src/net/minecraft/src/GuiIngameMenu.java
+index 03eae44..ba7f9d6 100644
+--- a/src/net/minecraft/src/GuiIngameMenu.java
++++ b/src/net/minecraft/src/GuiIngameMenu.java
+@@ -8,15 +8,16 @@ public class GuiIngameMenu extends GuiScreen {
+ 		this.updateCounter2 = 0;
+ 		this.controlList.clear();
+ 		byte var1 = -16;
+-		this.controlList.add(new GuiButton(1, this.width / 2 - 100, this.height / 4 + 120 + var1, "Save and quit to title"));
++		this.controlList.add(new GuiButton(1, this.width / 2 - 100, this.height / 4 + 120 + var1, "Quit to title"));
+ 		if(this.mc.isMultiplayerWorld()) {
+ 			((GuiButton)this.controlList.get(0)).displayString = "Disconnect";
+ 		}
+ 
+ 		this.controlList.add(new GuiButton(4, this.width / 2 - 100, this.height / 4 + 24 + var1, "Back to game"));
+-		this.controlList.add(new GuiButton(0, this.width / 2 - 100, this.height / 4 + 96 + var1, "Options..."));
+-		this.controlList.add(new GuiButton(5, this.width / 2 - 100, this.height / 4 + 48 + var1, 98, 20, StatCollector.translateToLocal("gui.achievements")));
+-		this.controlList.add(new GuiButton(6, this.width / 2 + 2, this.height / 4 + 48 + var1, 98, 20, StatCollector.translateToLocal("gui.stats")));
++		this.controlList.add(new GuiButton(0, this.width / 2 - 100, this.height / 4 + 96 + var1, "Options"));
++		this.controlList.add(new GuiButton(5, this.width / 2 - 100, this.height / 4 + 48 + var1, 98, 20, ""));
++		this.controlList.add(new GuiButton(6, this.width / 2 + 2, this.height / 4 + 48 + var1, 98, 20, ""));
++		this.updateToggles();
+ 	}
+ 
+ 	protected void actionPerformed(GuiButton var1) {
+@@ -40,11 +41,33 @@ public class GuiIngameMenu extends GuiScreen {
+ 		}
+ 
+ 		if(var1.id == 5) {
+-			this.mc.displayGuiScreen(new GuiAchievements(this.mc.statFileWriter));
++			WorldInfo var2 = this.mc.theWorld.getWorldInfo();
++			var2.setGameType(1 - var2.getGameType());
++			if(var2.getGameType() == 0) {
++				this.mc.thePlayer.isFlying = false;
++			}
++
++			this.updateToggles();
+ 		}
+ 
+ 		if(var1.id == 6) {
+-			this.mc.displayGuiScreen(new GuiStats(this, this.mc.statFileWriter));
++			WorldInfo var3 = this.mc.theWorld.getWorldInfo();
++			var3.setHungerEnabled(!var3.isHungerEnabled());
++			this.updateToggles();
++		}
++
++	}
++
++	private void updateToggles() {
++		GuiButton var1 = (GuiButton)this.controlList.get(3);
++		GuiButton var2 = (GuiButton)this.controlList.get(4);
++		WorldInfo var3 = this.mc.theWorld.getWorldInfo();
++		var1.displayString = "Mode: " + (var3.getGameType() == 1 ? "Creative" : "Survival");
++		var2.displayString = "Hunger: " + (var3.isHungerEnabled() ? "On" : "Off");
++		var2.enabled = var3.getGameType() == 0;
++		if(this.mc.isMultiplayerWorld()) {
++			var1.enabled = false;
++			var2.enabled = false;
+ 		}
+ 
+ 	}
+diff --git a/src/net/minecraft/src/GuiMainMenu.java b/src/net/minecraft/src/GuiMainMenu.java
+index e133073..f405fa7 100644
+--- a/src/net/minecraft/src/GuiMainMenu.java
++++ b/src/net/minecraft/src/GuiMainMenu.java
+@@ -1,73 +1,37 @@
+ package net.minecraft.src;
+ 
+-import java.io.BufferedReader;
+-import java.io.InputStreamReader;
+-import java.nio.charset.Charset;
+-import java.util.ArrayList;
+-import java.util.Calendar;
+-import java.util.Date;
+-import java.util.Random;
+ import org.lwjgl.opengl.GL11;
+ 
+ public class GuiMainMenu extends GuiScreen {
+-	private static final Random rand = new Random();
+-	private float updateCounter = 0.0F;
+-	private String splashText = "missingno";
++	private static final String TOUCH = "/pocket/touchgui.png";
+ 	private GuiButton multiplayerButton;
+ 
+-	public GuiMainMenu() {
+-		try {
+-			ArrayList var1 = new ArrayList();
+-			BufferedReader var2 = new BufferedReader(new InputStreamReader(GuiMainMenu.class.getResourceAsStream("/title/splashes.txt"), Charset.forName("UTF-8")));
+-			String var3 = "";
+-
+-			while(true) {
+-				var3 = var2.readLine();
+-				if(var3 == null) {
+-					this.splashText = (String)var1.get(rand.nextInt(var1.size()));
+-					break;
+-				}
+-
+-				var3 = var3.trim();
+-				if(var3.length() > 0) {
+-					var1.add(var3);
+-				}
+-			}
+-		} catch (Exception var4) {
+-		}
+-
+-	}
+-
+ 	public void updateScreen() {
+-		++this.updateCounter;
+ 	}
+ 
+ 	protected void keyTyped(char var1, int var2) {
+ 	}
+ 
++	private int logoY() {
++		return Math.max(4, this.height / 2 - 110);
++	}
++
+ 	public void initGui() {
+-		Calendar var1 = Calendar.getInstance();
+-		var1.setTime(new Date());
+-		if(var1.get(2) + 1 == 11 && var1.get(5) == 9) {
+-			this.splashText = "Happy birthday, ez!";
+-		} else if(var1.get(2) + 1 == 6 && var1.get(5) == 1) {
+-			this.splashText = "Happy birthday, Notch!";
+-		} else if(var1.get(2) + 1 == 12 && var1.get(5) == 24) {
+-			this.splashText = "Merry X-mas!";
+-		} else if(var1.get(2) + 1 == 1 && var1.get(5) == 1) {
+-			this.splashText = "Happy new year!";
++		PocketBeta.pendingGameType = 0;
++		PocketBeta.pendingHunger = true;
++		int var1 = Math.max(40, Math.min(64, (this.width - 60) / 3 - 12));
++		int var2 = var1 + Math.max(12, var1 / 3);
++		int var3 = this.width / 2 - var2 - var1 / 2;
++		int var4 = this.logoY() + 72;
++		if(var4 + var1 + 16 > this.height) {
++			var4 = this.height - var1 - 16;
+ 		}
+ 
+-		StringTranslate var2 = StringTranslate.getInstance();
+-		int var4 = this.height / 4 + 48;
+-		this.controlList.add(new GuiButton(1, this.width / 2 - 100, var4, var2.translateKey("menu.singleplayer")));
+-		this.controlList.add(this.multiplayerButton = new GuiButton(2, this.width / 2 - 100, var4 + 24, var2.translateKey("menu.multiplayer")));
+-		this.controlList.add(new GuiButton(3, this.width / 2 - 100, var4 + 48, var2.translateKey("menu.mods")));
+-		if(this.mc.hideQuitButton) {
+-			this.controlList.add(new GuiButton(0, this.width / 2 - 100, var4 + 72, var2.translateKey("menu.options")));
+-		} else {
+-			this.controlList.add(new GuiButton(0, this.width / 2 - 100, var4 + 72 + 12, 98, 20, var2.translateKey("menu.options")));
+-			this.controlList.add(new GuiButton(4, this.width / 2 + 2, var4 + 72 + 12, 98, 20, var2.translateKey("menu.quit")));
++		this.controlList.add(new GuiTouchButton(1, var3, var4, var1, var1, "Start Game", TOUCH, 0, 101, 75, 75, 75));
++		this.controlList.add(this.multiplayerButton = new GuiTouchButton(2, var3 + var2, var4, var1, var1, "Join Game", TOUCH, 0, 176, 75, 75, 75));
++		this.controlList.add(new GuiTouchButton(0, var3 + var2 * 2, var4, var1, var1, "Options", TOUCH, 0, 26, 75, 75, 75));
++		if(!this.mc.hideQuitButton) {
++			this.controlList.add(new GuiTouchButton(4, this.width - 30, 4, 26, 20, "", TOUCH, 150, 0, 34, 26, 34));
+ 		}
+ 
+ 		if(this.mc.session == null) {
+@@ -89,10 +53,6 @@ public class GuiMainMenu extends GuiScreen {
+ 			this.mc.displayGuiScreen(new GuiMultiplayer(this));
+ 		}
+ 
+-		if(var1.id == 3) {
+-			this.mc.displayGuiScreen(new GuiTexturePacks(this));
+-		}
+-
+ 		if(var1.id == 4) {
+ 			this.mc.shutdown();
+ 		}
+@@ -102,25 +62,21 @@ public class GuiMainMenu extends GuiScreen {
+ 	public void drawScreen(int var1, int var2, float var3) {
+ 		this.drawDefaultBackground();
+ 		Tessellator var4 = Tessellator.instance;
+-		short var5 = 274;
+-		int var6 = this.width / 2 - var5 / 2;
+-		byte var7 = 30;
+-		GL11.glBindTexture(GL11.GL_TEXTURE_2D, this.mc.renderEngine.getTexture("/title/mclogo.png"));
++		int var5 = this.width / 2 - 128;
++		int var6 = this.logoY();
++		GL11.glEnable(GL11.GL_BLEND);
++		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
++		GL11.glBindTexture(GL11.GL_TEXTURE_2D, this.mc.renderEngine.getTexture("/pocket/title.png"));
+ 		GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+-		this.drawTexturedModalRect(var6 + 0, var7 + 0, 0, 0, 155, 44);
+-		this.drawTexturedModalRect(var6 + 155, var7 + 0, 0, 45, 155, 44);
+-		var4.setColorOpaque_I(16777215);
+-		GL11.glPushMatrix();
+-		GL11.glTranslatef((float)(this.width / 2 + 90), 70.0F, 0.0F);
+-		GL11.glRotatef(-20.0F, 0.0F, 0.0F, 1.0F);
+-		float var8 = 1.8F - MathHelper.abs(MathHelper.sin((float)(System.currentTimeMillis() % 1000L) / 1000.0F * (float)Math.PI * 2.0F) * 0.1F);
+-		var8 = var8 * 100.0F / (float)(this.fontRenderer.getStringWidth(this.splashText) + 32);
+-		GL11.glScalef(var8, var8, var8);
+-		this.drawCenteredString(this.fontRenderer, this.splashText, 0, -8, 16776960);
+-		GL11.glPopMatrix();
+-		this.drawString(this.fontRenderer, "Minecraft Beta 1.7.3", 2, 2, 5263440);
+-		String var9 = "Copyright Mojang AB. Do not distribute.";
+-		this.drawString(this.fontRenderer, var9, this.width - this.fontRenderer.getStringWidth(var9) - 2, this.height - 10, 16777215);
++		var4.startDrawingQuads();
++		var4.addVertexWithUV((double)var5, (double)(var6 + 64), (double)this.zLevel, 0.0D, 1.0D);
++		var4.addVertexWithUV((double)(var5 + 256), (double)(var6 + 64), (double)this.zLevel, 1.0D, 1.0D);
++		var4.addVertexWithUV((double)(var5 + 256), (double)var6, (double)this.zLevel, 1.0D, 0.0D);
++		var4.addVertexWithUV((double)var5, (double)var6, (double)this.zLevel, 0.0D, 0.0D);
++		var4.draw();
++		GL11.glDisable(GL11.GL_BLEND);
++		String var7 = PocketBeta.VERSION;
++		this.drawString(this.fontRenderer, var7, var5 + 256 - 6 - this.fontRenderer.getStringWidth(var7), var6 + 62, 13421772);
+ 		super.drawScreen(var1, var2, var3);
+ 	}
+ }
+diff --git a/src/net/minecraft/src/GuiPocketCreative.java b/src/net/minecraft/src/GuiPocketCreative.java
+new file mode 100644
+index 0000000..cb4d9f3
+--- /dev/null
++++ b/src/net/minecraft/src/GuiPocketCreative.java
+@@ -0,0 +1,333 @@
++package net.minecraft.src;
++
++import java.util.ArrayList;
++import java.util.List;
++import org.lwjgl.input.Mouse;
++import org.lwjgl.opengl.GL11;
++import org.lwjgl.opengl.GL12;
++
++public class GuiPocketCreative extends GuiScreen {
++	private static RenderItem itemRenderer = new RenderItem();
++	private static final int COLS = 9;
++	private static List allItems;
++	private static List peItems;
++	private static List peCells;
++	private int tab = 0;
++	private static final int[] PE_LIST = new int[]{
++		256 + 0, 0, 0, 256 + 1, 0, 1, 256 + 2, 0, 2, 256 + 3, 0, 3, 256 + 11, 0, 4, 65, 0, 5, 50, 0, 6, 256 + 68, 0, 7, 85, 0, 8,
++		4, 0, 10, 17, 0, 11, 17, 2, 12, 5, 0, 13, 45, 0, 14, 3, 0, 15, 24, 0, 16, 13, 0, 17, 1, 0, 18, 53, 0, 19,
++		67, 0, 20, 44, 0, 21, 12, 0, 22, 35, 8, 23, 35, 7, 24, 35, 6, 25, 35, 5, 26, 35, 4, 27, 35, 3, 28, 35, 15, 29,
++		35, 14, 30, 35, 13, 31, 35, 12, 32, 35, 11, 33, 35, 10, 34, 35, 9, 35, 35, 0, 36, 20, 0, 37, 18, 0, 38, 41, 0, 39,
++		42, 0, 40, 57, 0, 41, 49, 0, 42, 37, 0, 43, 252, 0, 44, 38, 0, -1, 39, 0, 45, 40, 0, 46, 81, 0, -1, 256 + 82, 0, -1, 47, 0, 50, 89, 0, -1, 87, 0, -1, 88, 0, -1, 247, 0, -1, 22, 0, -1, 249, 0, -1, 251, 0, -1, 246, 0, -1, 103, 0, -1, 66, 0, -1, 256 + 72, 0, -1};
++	private final EntityPlayer player;
++	private int rows;
++	private int scroll;
++	private int left;
++	private int top;
++	private int gridTop;
++	private int hotbarTop;
++
++	public GuiPocketCreative(EntityPlayer var1) {
++		this.player = var1;
++	}
++
++	private static void add(List var0, int var1, int var2) {
++		var0.add(new ItemStack(var1, 1, var2));
++	}
++
++	private static List buildList() {
++		ArrayList var0 = new ArrayList();
++		int[] var1 = new int[]{1, 4, 2, 3, 12, 13, 24, 7, 5, 45, 48, 49, 20, 82, 87, 88, 89, 79, 80, 78, 81, 86, 91, 103, 15, 14, 16, 56, 21, 248, 250, 42, 41, 57, 22, 249, 251, 47, 58, 61, 54, 84, 46, 50, 65, 85, 96, 53, 67, 66, 39, 40, 37, 38, 252, 19, 246, 247};
++		int[] var2 = new int[]{17, 18, 6};
++		int var3;
++		int var4;
++		for(var3 = 0; var3 < var1.length; ++var3) {
++			var4 = var1[var3];
++
++			if(var4 > 0 && var4 < 256 && Block.blocksList[var4] != null && !containsBlock(var0, var4)) {
++				if(var4 == 44) {
++					for(int var5 = 0; var5 < 4; ++var5) {
++						add(var0, var4, var5);
++					}
++				} else {
++					add(var0, var4, 0);
++				}
++
++				if(var4 == 5) {
++					for(int var5 = 0; var5 < var2.length; ++var5) {
++						for(int var6 = 0; var6 < 3; ++var6) {
++							add(var0, var2[var5], var6);
++						}
++					}
++
++					add(var0, 44, 0);
++					add(var0, 44, 1);
++					add(var0, 44, 2);
++					add(var0, 44, 3);
++				}
++			}
++		}
++
++		for(var3 = 0; var3 < 16; ++var3) {
++			add(var0, 35, var3);
++		}
++
++		add(var0, 31, 1);
++		add(var0, 31, 2);
++		add(var0, 32, 0);
++
++		for(var3 = 256; var3 < Item.itemsList.length; ++var3) {
++			Item var7 = Item.itemsList[var3];
++			if(var7 != null && !PocketBeta.isBanned(var3)) {
++				if(var7 == Item.dyePowder) {
++					for(var4 = 0; var4 < 16; ++var4) {
++						add(var0, var3, var4);
++					}
++				} else {
++					add(var0, var3, 0);
++				}
++			}
++		}
++
++		return var0;
++	}
++
++	private static boolean containsBlock(List var0, int var1) {
++		for(int var2 = 0; var2 < var0.size(); ++var2) {
++			if(((ItemStack)var0.get(var2)).itemID == var1) {
++				return true;
++			}
++		}
++
++		return false;
++	}
++
++	public void initGui() {
++		if(allItems == null) {
++			allItems = buildList();
++		}
++
++		if(peItems == null) {
++			peItems = new ArrayList();
++			peCells = new ArrayList();
++
++			for(int var0 = 0; var0 < PE_LIST.length; var0 += 3) {
++				if(Item.itemsList[PE_LIST[var0]] != null) {
++					peItems.add(new ItemStack(PE_LIST[var0], 1, PE_LIST[var0 + 1]));
++					peCells.add(Integer.valueOf(PE_LIST[var0 + 2]));
++				}
++			}
++		}
++
++		this.controlList.clear();
++		this.rows = Math.max(3, Math.min(6, (this.height - 110) / 20));
++		int var1 = COLS * 20 + 12;
++		int var2 = 18 + this.rows * 20 + 8 + 24 + 30;
++		this.left = (this.width - var1) / 2;
++		this.top = (this.height - var2) / 2;
++		this.gridTop = this.top + 18;
++		this.hotbarTop = this.gridTop + this.rows * 20 + 8;
++		this.controlList.add(new GuiButton(0, this.left + 6, this.hotbarTop + 26, 88, 20, "Crafting"));
++		this.controlList.add(new GuiButton(1, this.left + var1 - 94, this.hotbarTop + 26, 88, 20, "Done"));
++		this.controlList.add(new GuiButton(2, this.left + var1 - 124, this.top + 2, 58, 14, "Blocks"));
++		this.controlList.add(new GuiButton(3, this.left + var1 - 64, this.top + 2, 58, 14, "All Items"));
++		((GuiButton)this.controlList.get(2 + this.tab)).enabled = false;
++		this.clampScroll();
++	}
++
++	private List items() {
++		return this.tab == 0 ? peItems : allItems;
++	}
++
++	private int maxScroll() {
++		int var1 = (this.items().size() + COLS - 1) / COLS;
++		return Math.max(0, var1 - this.rows);
++	}
++
++	private void clampScroll() {
++		if(this.scroll > this.maxScroll()) {
++			this.scroll = this.maxScroll();
++		}
++
++		if(this.scroll < 0) {
++			this.scroll = 0;
++		}
++
++	}
++
++	protected void actionPerformed(GuiButton var1) {
++		if(var1.id == 0) {
++			this.mc.displayGuiScreen(new GuiInventory(this.player));
++		} else if(var1.id == 1) {
++			this.mc.displayGuiScreen((GuiScreen)null);
++		} else if(var1.id == 2 || var1.id == 3) {
++			this.tab = var1.id - 2;
++			this.scroll = 0;
++			this.controlList.clear();
++			this.initGui();
++		}
++
++	}
++
++	protected void keyTyped(char var1, int var2) {
++		if(var2 == 1 || var2 == this.mc.gameSettings.keyBindInventory.keyCode) {
++			this.mc.displayGuiScreen((GuiScreen)null);
++		} else if(var2 >= 2 && var2 <= 10) {
++			this.player.inventory.currentItem = var2 - 2;
++		}
++
++	}
++
++	public void handleMouseInput() {
++		super.handleMouseInput();
++		int var1 = Mouse.getEventDWheel();
++		if(var1 != 0) {
++			this.scroll += var1 > 0 ? -1 : 1;
++			this.clampScroll();
++		}
++
++	}
++
++	private int gridIndexAt(int var1, int var2) {
++		int var3 = var1 - (this.left + 6);
++		int var4 = var2 - this.gridTop;
++		if(var3 >= 0 && var4 >= 0 && var3 < COLS * 20 && var4 < this.rows * 20) {
++			int var5 = (var4 / 20 + this.scroll) * COLS + var3 / 20;
++			return var5 < this.items().size() ? var5 : -1;
++		} else {
++			return -1;
++		}
++	}
++
++	private int hotbarIndexAt(int var1, int var2) {
++		int var3 = var1 - (this.left + 6);
++		int var4 = var2 - this.hotbarTop;
++		return var3 >= 0 && var4 >= 0 && var3 < COLS * 20 && var4 < 20 ? var3 / 20 : -1;
++	}
++
++	protected void mouseClicked(int var1, int var2, int var3) {
++		super.mouseClicked(var1, var2, var3);
++		int var4 = this.gridIndexAt(var1, var2);
++		if(var4 >= 0) {
++			ItemStack var5 = (ItemStack)this.items().get(var4);
++			int var6 = var3 == 1 ? 1 : Item.itemsList[var5.itemID].getItemStackLimit();
++			this.player.inventory.mainInventory[this.player.inventory.currentItem] = new ItemStack(var5.itemID, var6, var5.getItemDamage());
++			this.mc.sndManager.playSoundFX("random.click", 1.0F, 1.0F);
++		}
++
++		int var7 = this.hotbarIndexAt(var1, var2);
++		if(var7 >= 0) {
++			if(var3 == 1) {
++				this.player.inventory.mainInventory[var7] = null;
++			}
++
++			this.player.inventory.currentItem = var7;
++		}
++
++	}
++
++	private void drawPocketIcon(int var1, int var2, int var3) {
++		GL11.glDisable(GL11.GL_LIGHTING);
++		GL11.glEnable(GL11.GL_BLEND);
++		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
++		GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
++		GL11.glBindTexture(GL11.GL_TEXTURE_2D, this.mc.renderEngine.getTexture("/pocket/gui_blocks.png"));
++		double var4 = (double)(var1 % 10 * 48) / 512.0D;
++		double var6 = (double)(var1 / 10 * 48) / 512.0D;
++		double var8 = 48.0D / 512.0D;
++		Tessellator var10 = Tessellator.instance;
++		var10.startDrawingQuads();
++		var10.addVertexWithUV((double)var2, (double)(var3 + 18), 0.0D, var4, var6 + var8);
++		var10.addVertexWithUV((double)(var2 + 18), (double)(var3 + 18), 0.0D, var4 + var8, var6 + var8);
++		var10.addVertexWithUV((double)(var2 + 18), (double)var3, 0.0D, var4 + var8, var6);
++		var10.addVertexWithUV((double)var2, (double)var3, 0.0D, var4, var6);
++		var10.draw();
++		GL11.glEnable(GL11.GL_LIGHTING);
++	}
++
++	private void drawSlot(int var1, int var2, boolean var3) {
++		drawRect(var1, var2, var1 + 18, var2 + 18, var3 ? -6250336 : -12566464);
++		drawRect(var1 + 1, var2 + 1, var1 + 18, var2 + 18, -1);
++		drawRect(var1 + 1, var2 + 1, var1 + 17, var2 + 17, var3 ? -7303024 : -9408400);
++	}
++
++	public void drawScreen(int var1, int var2, float var3) {
++		this.drawDefaultBackground();
++		int var4 = COLS * 20 + 12;
++		int var5 = this.hotbarTop + 50 - this.top;
++		drawRect(this.left - 1, this.top - 1, this.left + var4 + 1, this.top + var5 + 1, -16777216);
++		drawRect(this.left, this.top, this.left + var4, this.top + var5, -13421773);
++		drawRect(this.left + 2, this.top + 2, this.left + var4 - 2, this.top + 14, -14540254);
++		this.fontRenderer.drawStringWithShadow(this.tab == 0 ? "Select block" : "All items", this.left + 6, this.top + 4, 16777215);
++		int var8 = this.gridIndexAt(var1, var2);
++		int var9;
++		int var10;
++		int var11;
++		for(var9 = 0; var9 < this.rows; ++var9) {
++			for(var10 = 0; var10 < COLS; ++var10) {
++				var11 = (var9 + this.scroll) * COLS + var10;
++				this.drawSlot(this.left + 6 + var10 * 20, this.gridTop + var9 * 20, var11 == var8 && var11 < this.items().size());
++			}
++		}
++
++		drawRect(this.left + 4, this.hotbarTop - 4, this.left + var4 - 4, this.hotbarTop - 3, -10066330);
++		for(var10 = 0; var10 < COLS; ++var10) {
++			this.drawSlot(this.left + 6 + var10 * 20, this.hotbarTop, var10 == this.player.inventory.currentItem);
++		}
++
++		var11 = this.player.inventory.currentItem;
++		drawRect(this.left + 5 + var11 * 20, this.hotbarTop - 1, this.left + 6 + var11 * 20 + 19, this.hotbarTop, -1);
++		drawRect(this.left + 5 + var11 * 20, this.hotbarTop + 18, this.left + 6 + var11 * 20 + 19, this.hotbarTop + 19, -1);
++		drawRect(this.left + 5 + var11 * 20, this.hotbarTop - 1, this.left + 6 + var11 * 20, this.hotbarTop + 19, -1);
++		drawRect(this.left + 6 + var11 * 20 + 18, this.hotbarTop - 1, this.left + 6 + var11 * 20 + 19, this.hotbarTop + 19, -1);
++		GL11.glPushMatrix();
++		GL11.glRotatef(120.0F, 1.0F, 0.0F, 0.0F);
++		RenderHelper.enableStandardItemLighting();
++		GL11.glPopMatrix();
++		GL11.glEnable(GL12.GL_RESCALE_NORMAL);
++		GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
++
++		ItemStack var12;
++		for(var9 = 0; var9 < this.rows; ++var9) {
++			for(var10 = 0; var10 < COLS; ++var10) {
++				int var13 = (var9 + this.scroll) * COLS + var10;
++				if(var13 < this.items().size()) {
++					var12 = (ItemStack)this.items().get(var13);
++					if(this.tab == 0 && ((Integer)peCells.get(var13)).intValue() >= 0) {
++						this.drawPocketIcon(((Integer)peCells.get(var13)).intValue(), this.left + 6 + var10 * 20, this.gridTop + var9 * 20);
++					} else {
++						itemRenderer.renderItemIntoGUI(this.fontRenderer, this.mc.renderEngine, var12, this.left + 7 + var10 * 20, this.gridTop + 1 + var9 * 20);
++					}
++				}
++			}
++		}
++
++		for(var10 = 0; var10 < COLS; ++var10) {
++			var12 = this.player.inventory.mainInventory[var10];
++			if(var12 != null) {
++				itemRenderer.renderItemIntoGUI(this.fontRenderer, this.mc.renderEngine, var12, this.left + 7 + var10 * 20, this.hotbarTop + 1);
++				itemRenderer.renderItemOverlayIntoGUI(this.fontRenderer, this.mc.renderEngine, var12, this.left + 7 + var10 * 20, this.hotbarTop + 1);
++			}
++		}
++
++		GL11.glDisable(GL12.GL_RESCALE_NORMAL);
++		RenderHelper.disableStandardItemLighting();
++		GL11.glDisable(GL11.GL_LIGHTING);
++		GL11.glDisable(GL11.GL_DEPTH_TEST);
++		super.drawScreen(var1, var2, var3);
++		if(var8 >= 0) {
++			String var14 = ("" + StringTranslate.getInstance().translateNamedKey(((ItemStack)this.items().get(var8)).getItemName())).trim();
++			if(var14.length() > 0) {
++				int var15 = this.fontRenderer.getStringWidth(var14);
++				this.drawGradientRect(var1 + 9, var2 - 15, var1 + 15 + var15, var2 - 1, -1073741824, -1073741824);
++				this.fontRenderer.drawStringWithShadow(var14, var1 + 12, var2 - 12, -1);
++			}
++		}
++
++		GL11.glEnable(GL11.GL_DEPTH_TEST);
++	}
++
++	public boolean doesGuiPauseGame() {
++		return false;
++	}
++}
+diff --git a/src/net/minecraft/src/GuiSelectWorld.java b/src/net/minecraft/src/GuiSelectWorld.java
+index fac65ed..acf07df 100644
+--- a/src/net/minecraft/src/GuiSelectWorld.java
++++ b/src/net/minecraft/src/GuiSelectWorld.java
+@@ -63,6 +63,7 @@ public class GuiSelectWorld extends GuiScreen {
+ 		this.controlList.add(this.buttonDelete = new GuiButton(2, this.width / 2 - 74, this.height - 28, 70, 20, var1.translateKey("selectWorld.delete")));
+ 		this.controlList.add(new GuiButton(3, this.width / 2 + 4, this.height - 52, 150, 20, var1.translateKey("selectWorld.create")));
+ 		this.controlList.add(new GuiButton(0, this.width / 2 + 4, this.height - 28, 150, 20, var1.translateKey("gui.cancel")));
++		this.controlList.add(new GuiTouchButton(0, this.width - 28, 2, 26, 20, "", "/pocket/touchgui.png", 150, 0, 34, 26, 34));
+ 		this.buttonSelect.enabled = false;
+ 		this.buttonRename.enabled = false;
+ 		this.buttonDelete.enabled = false;
+@@ -129,7 +130,7 @@ public class GuiSelectWorld extends GuiScreen {
+ 
+ 	public void drawScreen(int var1, int var2, float var3) {
+ 		this.worldSlotContainer.drawScreen(var1, var2, var3);
+-		this.drawCenteredString(this.fontRenderer, this.screenTitle, this.width / 2, 20, 16777215);
++		PocketBeta.drawHeader(this, this.mc, this.screenTitle);
+ 		super.drawScreen(var1, var2, var3);
+ 	}
+ 
+diff --git a/src/net/minecraft/src/GuiTouchButton.java b/src/net/minecraft/src/GuiTouchButton.java
+new file mode 100644
+index 0000000..221ed22
+--- /dev/null
++++ b/src/net/minecraft/src/GuiTouchButton.java
+@@ -0,0 +1,54 @@
++package net.minecraft.src;
++
++import net.minecraft.client.Minecraft;
++import org.lwjgl.opengl.GL11;
++
++public class GuiTouchButton extends GuiButton {
++	private final String texture;
++	private final int u;
++	private final int v;
++	private final int uw;
++	private final int vh;
++	private final int pressedOffsetX;
++	public boolean labelBelow = true;
++
++	public GuiTouchButton(int var1, int var2, int var3, int var4, int var5, String var6, String var7, int var8, int var9, int var10, int var11, int var12) {
++		super(var1, var2, var3, var4, var5, var6);
++		this.texture = var7;
++		this.u = var8;
++		this.v = var9;
++		this.uw = var10;
++		this.vh = var11;
++		this.pressedOffsetX = var12;
++	}
++
++	public void drawButton(Minecraft var1, int var2, int var3) {
++		if(this.enabled2) {
++			boolean var4 = var2 >= this.xPosition && var3 >= this.yPosition && var2 < this.xPosition + this.width && var3 < this.yPosition + this.height;
++			GL11.glBindTexture(GL11.GL_TEXTURE_2D, var1.renderEngine.getTexture(this.texture));
++			GL11.glEnable(GL11.GL_BLEND);
++			GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
++			float var5 = this.enabled ? 1.0F : 0.5F;
++			GL11.glColor4f(var5, var5, var5, 1.0F);
++			int var6 = this.u + (var4 && this.enabled ? this.pressedOffsetX : 0);
++			double var7 = 1.0D / 256.0D;
++			Tessellator var9 = Tessellator.instance;
++			var9.startDrawingQuads();
++			var9.addVertexWithUV((double)this.xPosition, (double)(this.yPosition + this.height), (double)this.zLevel, (double)var6 * var7, (double)(this.v + this.vh) * var7);
++			var9.addVertexWithUV((double)(this.xPosition + this.width), (double)(this.yPosition + this.height), (double)this.zLevel, (double)(var6 + this.uw) * var7, (double)(this.v + this.vh) * var7);
++			var9.addVertexWithUV((double)(this.xPosition + this.width), (double)this.yPosition, (double)this.zLevel, (double)(var6 + this.uw) * var7, (double)this.v * var7);
++			var9.addVertexWithUV((double)this.xPosition, (double)this.yPosition, (double)this.zLevel, (double)var6 * var7, (double)this.v * var7);
++			var9.draw();
++			GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
++			if(this.displayString != null && this.displayString.length() > 0) {
++				int var10 = !this.enabled ? 8421504 : (var4 ? 16777120 : 16777215);
++				if(this.labelBelow) {
++					this.drawCenteredString(var1.fontRenderer, this.displayString, this.xPosition + this.width / 2, this.yPosition + this.height + 4, var10);
++				} else {
++					this.drawCenteredString(var1.fontRenderer, this.displayString, this.xPosition + this.width / 2, this.yPosition + (this.height - 8) / 2, var10);
++				}
++			}
++
++		}
++	}
++}
+diff --git a/src/net/minecraft/src/GuiVideoSettings.java b/src/net/minecraft/src/GuiVideoSettings.java
+index e54c3c8..f39267b 100644
+--- a/src/net/minecraft/src/GuiVideoSettings.java
++++ b/src/net/minecraft/src/GuiVideoSettings.java
+@@ -4,7 +4,7 @@ public class GuiVideoSettings extends GuiScreen {
+ 	private GuiScreen field_22110_h;
+ 	protected String field_22107_a = "Video Settings";
+ 	private GameSettings guiGameSettings;
+-	private static EnumOptions[] field_22108_k = new EnumOptions[]{EnumOptions.GRAPHICS, EnumOptions.RENDER_DISTANCE, EnumOptions.AMBIENT_OCCLUSION, EnumOptions.FRAMERATE_LIMIT, EnumOptions.ANAGLYPH, EnumOptions.VIEW_BOBBING, EnumOptions.GUI_SCALE, EnumOptions.ADVANCED_OPENGL};
++	private static EnumOptions[] field_22108_k = new EnumOptions[]{EnumOptions.GRAPHICS, EnumOptions.RENDER_DISTANCE, EnumOptions.AMBIENT_OCCLUSION, EnumOptions.FRAMERATE_LIMIT, EnumOptions.ANAGLYPH, EnumOptions.VIEW_BOBBING, EnumOptions.GUI_SCALE, EnumOptions.ADVANCED_OPENGL, EnumOptions.FOG_STYLE, EnumOptions.CLASSIC_AO};
+ 
+ 	public GuiVideoSettings(GuiScreen var1, GameSettings var2) {
+ 		this.field_22110_h = var1;
+diff --git a/src/net/minecraft/src/GuiWorldSlot.java b/src/net/minecraft/src/GuiWorldSlot.java
+index 98b89b3..119696d 100644
+--- a/src/net/minecraft/src/GuiWorldSlot.java
++++ b/src/net/minecraft/src/GuiWorldSlot.java
+@@ -1,6 +1,7 @@
+ package net.minecraft.src;
+ 
+ import java.util.Date;
++import org.lwjgl.opengl.GL11;
+ 
+ class GuiWorldSlot extends GuiSlot {
+ 	final GuiSelectWorld parentWorldGui;
+@@ -45,17 +46,25 @@ class GuiWorldSlot extends GuiSlot {
+ 			var7 = GuiSelectWorld.func_22087_f(this.parentWorldGui) + " " + (var1 + 1);
+ 		}
+ 
+-		String var8 = var6.getFileName();
+-		var8 = var8 + " (" + GuiSelectWorld.getDateFormatter(this.parentWorldGui).format(new Date(var6.func_22163_e()));
+-		long var9 = var6.func_22159_c();
+-		var8 = var8 + ", " + (float)(var9 / 1024L * 100L / 1024L) / 100.0F + " MB)";
+-		String var11 = "";
++		GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
++		GL11.glBindTexture(GL11.GL_TEXTURE_2D, this.parentWorldGui.mc.renderEngine.getTexture("/pocket/default_world.png"));
++		var5.startDrawingQuads();
++		var5.setColorOpaque_I(16777215);
++		int var12 = var2 - 4;
++		var5.addVertexWithUV((double)var12, (double)(var3 + 32), 0.0D, 0.0D, 1.0D);
++		var5.addVertexWithUV((double)(var12 + 32), (double)(var3 + 32), 0.0D, 1.0D, 1.0D);
++		var5.addVertexWithUV((double)(var12 + 32), (double)var3, 0.0D, 1.0D, 0.0D);
++		var5.addVertexWithUV((double)var12, (double)var3, 0.0D, 0.0D, 0.0D);
++		var5.draw();
++		int var13 = var12 + 36;
++		String var8 = (var6.gameType == 1 ? "Creative" : "Survival") + (var6.gameType == 0 ? (var6.hunger ? ", Hunger on" : ", Hunger off") : "");
++		String var9 = GuiSelectWorld.getDateFormatter(this.parentWorldGui).format(new Date(var6.func_22163_e()));
+ 		if(var6.func_22161_d()) {
+-			var11 = GuiSelectWorld.func_22088_h(this.parentWorldGui) + " " + var11;
++			var9 = GuiSelectWorld.func_22088_h(this.parentWorldGui) + " " + var9;
+ 		}
+ 
+-		this.parentWorldGui.drawString(this.parentWorldGui.fontRenderer, var7, var2 + 2, var3 + 1, 16777215);
+-		this.parentWorldGui.drawString(this.parentWorldGui.fontRenderer, var8, var2 + 2, var3 + 12, 8421504);
+-		this.parentWorldGui.drawString(this.parentWorldGui.fontRenderer, var11, var2 + 2, var3 + 12 + 10, 8421504);
++		this.parentWorldGui.drawString(this.parentWorldGui.fontRenderer, var7, var13, var3 + 1, 16777215);
++		this.parentWorldGui.drawString(this.parentWorldGui.fontRenderer, var8, var13, var3 + 12, 10526880);
++		this.parentWorldGui.drawString(this.parentWorldGui.fontRenderer, var9, var13, var3 + 12 + 10, 8421504);
+ 	}
+ }
+diff --git a/src/net/minecraft/src/Item.java b/src/net/minecraft/src/Item.java
+index ffe517e..f932830 100644
+--- a/src/net/minecraft/src/Item.java
++++ b/src/net/minecraft/src/Item.java
+@@ -109,6 +109,14 @@ public class Item {
+ 	public static Item cookie = (new ItemCookie(101, 1, false, 8)).setIconCoord(12, 5).setItemName("cookie");
+ 	public static ItemMap mapItem = (ItemMap)(new ItemMap(102)).setIconCoord(12, 3).setItemName("map");
+ 	public static ItemShears shears = (ItemShears)(new ItemShears(103)).setIconCoord(13, 5).setItemName("shears");
++	public static Item melon = (new ItemFood(104, 2, false)).setIconCoord(13, 6).setItemName("melon");
++	public static Item beefRaw = (new ItemFood(107, 3, true)).setIconCoord(9, 6).setItemName("beefRaw");
++	public static Item beefCooked = (new ItemFood(108, 8, true)).setIconCoord(10, 6).setItemName("beefCooked");
++	public static Item chickenRaw = (new ItemFood(109, 2, true)).setIconCoord(9, 7).setItemName("chickenRaw");
++	public static Item chickenCooked = (new ItemFood(110, 6, true)).setIconCoord(10, 7).setItemName("chickenCooked");
++	public static Item ruby = (new Item(111)).setIconCoord(2, 12).setItemName("ruby");
++	public static Item emerald = (new Item(113)).setIconCoord(3, 12).setItemName("emerald");
++	public static Item quiver = (new ItemQuiver(112)).setIconCoord(6, 2).setItemName("quiver");
+ 	public static Item record13 = (new ItemRecord(2000, "13")).setIconCoord(0, 15).setItemName("record");
+ 	public static Item recordCat = (new ItemRecord(2001, "cat")).setIconCoord(1, 15).setItemName("record");
+ 	public final int shiftedIndex;
+diff --git a/src/net/minecraft/src/ItemBow.java b/src/net/minecraft/src/ItemBow.java
+index c561295..f8bc754 100644
+--- a/src/net/minecraft/src/ItemBow.java
++++ b/src/net/minecraft/src/ItemBow.java
+@@ -7,7 +7,7 @@ public class ItemBow extends Item {
+ 	}
+ 
+ 	public ItemStack onItemRightClick(ItemStack var1, World var2, EntityPlayer var3) {
+-		if(var3.inventory.consumeInventoryItem(Item.arrow.shiftedIndex)) {
++		if(PocketBeta.isCreative(var2) || var3.inventory.consumeInventoryItem(Item.arrow.shiftedIndex) || ItemQuiver.takeArrow(var3)) {
+ 			var2.playSoundAtEntity(var3, "random.bow", 1.0F, 1.0F / (itemRand.nextFloat() * 0.4F + 0.8F));
+ 			if(!var2.multiplayerWorld) {
+ 				var2.entityJoinedWorld(new EntityArrow(var2, var3));
+diff --git a/src/net/minecraft/src/ItemBucket.java b/src/net/minecraft/src/ItemBucket.java
+index 6bae178..554b9dd 100644
+--- a/src/net/minecraft/src/ItemBucket.java
++++ b/src/net/minecraft/src/ItemBucket.java
+@@ -83,6 +83,8 @@ public class ItemBucket extends Item {
+ 							for(int var28 = 0; var28 < 8; ++var28) {
+ 								var2.spawnParticle("largesmoke", (double)var25 + Math.random(), (double)var26 + Math.random(), (double)var27 + Math.random(), 0.0D, 0.0D, 0.0D);
+ 							}
++						} else if(this.isFull == Block.waterMoving.blockID && Block.skyPortal.tryToCreatePortal(var2, var25, var26, var27)) {
++							var2.playSoundEffect(var7 + 0.5D, var9 + 0.5D, var11 + 0.5D, "portal.trigger", 0.6F, 1.6F);
+ 						} else {
+ 							var2.setBlockAndMetadataWithNotify(var25, var26, var27, this.isFull, 0);
+ 						}
+diff --git a/src/net/minecraft/src/ItemFood.java b/src/net/minecraft/src/ItemFood.java
+index 1718dbd..e9395ea 100644
+--- a/src/net/minecraft/src/ItemFood.java
++++ b/src/net/minecraft/src/ItemFood.java
+@@ -8,13 +8,31 @@ public class ItemFood extends Item {
+ 		super(var1);
+ 		this.healAmount = var2;
+ 		this.isWolfsFavoriteMeat = var3;
+-		this.maxStackSize = 1;
++		this.maxStackSize = 64;
+ 	}
+ 
+ 	public ItemStack onItemRightClick(ItemStack var1, World var2, EntityPlayer var3) {
+-		--var1.stackSize;
+-		var3.heal(this.healAmount);
+-		return var1;
++		if(PocketBeta.hungerOn(var2)) {
++			if(!var3.canEat() && this.healAmount < 20) {
++				return var1;
++			}
++
++			--var1.stackSize;
++			var3.eatFood(Math.min(this.healAmount, 10), this.healAmount >= 8 ? 0.8F : 0.6F);
++			if(this.healAmount >= 20) {
++				var3.heal(this.healAmount);
++			}
++
++			return var1;
++		} else {
++			if(var3.health >= 20 && !PocketBeta.isCreative(var2)) {
++				return var1;
++			}
++
++			--var1.stackSize;
++			var3.heal(this.healAmount);
++			return var1;
++		}
+ 	}
+ 
+ 	public int getHealAmount() {
+diff --git a/src/net/minecraft/src/ItemPickaxe.java b/src/net/minecraft/src/ItemPickaxe.java
+index d2bddbc..fd5b0cb 100644
+--- a/src/net/minecraft/src/ItemPickaxe.java
++++ b/src/net/minecraft/src/ItemPickaxe.java
+@@ -1,13 +1,13 @@
+ package net.minecraft.src;
+ 
+ public class ItemPickaxe extends ItemTool {
+-	private static Block[] blocksEffectiveAgainst = new Block[]{Block.cobblestone, Block.stairDouble, Block.stairSingle, Block.stone, Block.sandStone, Block.cobblestoneMossy, Block.oreIron, Block.blockSteel, Block.oreCoal, Block.blockGold, Block.oreGold, Block.oreDiamond, Block.blockDiamond, Block.ice, Block.netherrack, Block.oreLapis, Block.blockLapis};
++	private static Block[] blocksEffectiveAgainst = new Block[]{Block.cobblestone, Block.stairDouble, Block.stairSingle, Block.stone, Block.sandStone, Block.cobblestoneMossy, Block.oreIron, Block.blockSteel, Block.oreCoal, Block.blockGold, Block.oreGold, Block.oreDiamond, Block.blockDiamond, Block.ice, Block.netherrack, Block.oreLapis, Block.blockLapis, Block.glowingObsidian, Block.oreRuby, Block.blockRuby, Block.reactorCore, Block.oreEmerald, Block.blockEmerald};
+ 
+ 	protected ItemPickaxe(int var1, EnumToolMaterial var2) {
+ 		super(var1, 2, var2, blocksEffectiveAgainst);
+ 	}
+ 
+ 	public boolean canHarvestBlock(Block var1) {
+-		return var1 == Block.obsidian ? this.toolMaterial.getHarvestLevel() == 3 : (var1 != Block.blockDiamond && var1 != Block.oreDiamond ? (var1 != Block.blockGold && var1 != Block.oreGold ? (var1 != Block.blockSteel && var1 != Block.oreIron ? (var1 != Block.blockLapis && var1 != Block.oreLapis ? (var1 != Block.oreRedstone && var1 != Block.oreRedstoneGlowing ? (var1.blockMaterial == Material.rock ? true : var1.blockMaterial == Material.iron) : this.toolMaterial.getHarvestLevel() >= 2) : this.toolMaterial.getHarvestLevel() >= 1) : this.toolMaterial.getHarvestLevel() >= 1) : this.toolMaterial.getHarvestLevel() >= 2) : this.toolMaterial.getHarvestLevel() >= 2);
++		return var1 == Block.obsidian || var1 == Block.glowingObsidian ? this.toolMaterial.getHarvestLevel() == 3 : var1 == Block.oreRuby || var1 == Block.blockRuby || var1 == Block.oreEmerald || var1 == Block.blockEmerald ? this.toolMaterial.getHarvestLevel() >= 2 : (var1 != Block.blockDiamond && var1 != Block.oreDiamond ? (var1 != Block.blockGold && var1 != Block.oreGold ? (var1 != Block.blockSteel && var1 != Block.oreIron ? (var1 != Block.blockLapis && var1 != Block.oreLapis ? (var1 != Block.oreRedstone && var1 != Block.oreRedstoneGlowing ? (var1.blockMaterial == Material.rock ? true : var1.blockMaterial == Material.iron) : this.toolMaterial.getHarvestLevel() >= 2) : this.toolMaterial.getHarvestLevel() >= 1) : this.toolMaterial.getHarvestLevel() >= 1) : this.toolMaterial.getHarvestLevel() >= 2) : this.toolMaterial.getHarvestLevel() >= 2);
+ 	}
+ }
+diff --git a/src/net/minecraft/src/ItemQuiver.java b/src/net/minecraft/src/ItemQuiver.java
+new file mode 100644
+index 0000000..f59cc56
+--- /dev/null
++++ b/src/net/minecraft/src/ItemQuiver.java
+@@ -0,0 +1,64 @@
++package net.minecraft.src;
++
++public class ItemQuiver extends Item {
++	public static final int CAPACITY = 128;
++
++	public ItemQuiver(int var1) {
++		super(var1);
++		this.maxStackSize = 1;
++		this.setMaxDamage(CAPACITY);
++	}
++
++	public static int arrows(ItemStack var0) {
++		return CAPACITY - var0.getItemDamage();
++	}
++
++	public ItemStack onItemRightClick(ItemStack var1, World var2, EntityPlayer var3) {
++		if(var2.multiplayerWorld) {
++			return var1;
++		}
++
++		InventoryPlayer var4 = var3.inventory;
++		int var5 = arrows(var1);
++		if(var3.isSneaking()) {
++			while(var5 > 0) {
++				int var6 = Math.min(64, var5);
++				ItemStack var7 = new ItemStack(Item.arrow, var6);
++				if(!var4.addItemStackToInventory(var7)) {
++					var5 -= var6 - var7.stackSize;
++					break;
++				}
++
++				var5 -= var6;
++			}
++		} else {
++			for(int var8 = 0; var8 < var4.mainInventory.length && var5 < CAPACITY; ++var8) {
++				ItemStack var9 = var4.mainInventory[var8];
++				if(var9 != null && var9.itemID == Item.arrow.shiftedIndex) {
++					int var10 = Math.min(var9.stackSize, CAPACITY - var5);
++					var9.stackSize -= var10;
++					var5 += var10;
++					if(var9.stackSize <= 0) {
++						var4.mainInventory[var8] = null;
++					}
++				}
++			}
++		}
++
++		var1.setItemDamage(CAPACITY - var5);
++		var3.addChatMessage("Quiver: " + var5 + "/" + CAPACITY + " arrows");
++		return var1;
++	}
++
++	public static boolean takeArrow(EntityPlayer var0) {
++		ItemStack[] var1 = var0.inventory.mainInventory;
++		for(int var2 = 0; var2 < var1.length; ++var2) {
++			if(var1[var2] != null && var1[var2].itemID == Item.quiver.shiftedIndex && arrows(var1[var2]) > 0) {
++				var1[var2].setItemDamage(var1[var2].getItemDamage() + 1);
++				return true;
++			}
++		}
++
++		return false;
++	}
++}
+diff --git a/src/net/minecraft/src/ItemSoup.java b/src/net/minecraft/src/ItemSoup.java
+index 22bf8b8..ef1b549 100644
+--- a/src/net/minecraft/src/ItemSoup.java
++++ b/src/net/minecraft/src/ItemSoup.java
+@@ -3,10 +3,12 @@ package net.minecraft.src;
+ public class ItemSoup extends ItemFood {
+ 	public ItemSoup(int var1, int var2) {
+ 		super(var1, var2, false);
++		this.maxStackSize = 1;
+ 	}
+ 
+ 	public ItemStack onItemRightClick(ItemStack var1, World var2, EntityPlayer var3) {
++		int var4 = var1.stackSize;
+ 		super.onItemRightClick(var1, var2, var3);
+-		return new ItemStack(Item.bowlEmpty);
++		return var1.stackSize == var4 ? var1 : new ItemStack(Item.bowlEmpty);
+ 	}
+ }
+diff --git a/src/net/minecraft/src/ItemTallGrass.java b/src/net/minecraft/src/ItemTallGrass.java
+new file mode 100644
+index 0000000..3ab61f7
+--- /dev/null
++++ b/src/net/minecraft/src/ItemTallGrass.java
+@@ -0,0 +1,21 @@
++package net.minecraft.src;
++
++public class ItemTallGrass extends ItemBlock {
++	public ItemTallGrass(int var1) {
++		super(var1);
++		this.setMaxDamage(0);
++		this.setHasSubtypes(true);
++	}
++
++	public int getIconFromDamage(int var1) {
++		return Block.tallGrass.getBlockTextureFromSideAndMetadata(0, var1);
++	}
++
++	public int getColorFromDamage(int var1) {
++		return var1 == 0 ? 16777215 : ColorizerGrass.getGrassColor(0.5D, 1.0D);
++	}
++
++	public int getPlacedBlockMetadata(int var1) {
++		return var1;
++	}
++}
+diff --git a/src/net/minecraft/src/PlayerControllerSP.java b/src/net/minecraft/src/PlayerControllerSP.java
+index 36bd5b2..aa37217 100644
+--- a/src/net/minecraft/src/PlayerControllerSP.java
++++ b/src/net/minecraft/src/PlayerControllerSP.java
+@@ -20,6 +20,10 @@ public class PlayerControllerSP extends PlayerController {
+ 	}
+ 
+ 	public boolean sendBlockRemoved(int var1, int var2, int var3, int var4) {
++		if(PocketBeta.isCreative(this.mc.theWorld)) {
++			return super.sendBlockRemoved(var1, var2, var3, var4);
++		}
++
+ 		int var5 = this.mc.theWorld.getBlockId(var1, var2, var3);
+ 		int var6 = this.mc.theWorld.getBlockMetadata(var1, var2, var3);
+ 		boolean var7 = super.sendBlockRemoved(var1, var2, var3, var4);
+@@ -41,6 +45,16 @@ public class PlayerControllerSP extends PlayerController {
+ 	}
+ 
+ 	public void clickBlock(int var1, int var2, int var3, int var4) {
++		if(PocketBeta.isCreative(this.mc.theWorld)) {
++			this.mc.theWorld.onBlockHit(this.mc.thePlayer, var1, var2, var3, var4);
++			if(this.mc.theWorld.getBlockId(var1, var2, var3) > 0) {
++				this.sendBlockRemoved(var1, var2, var3, var4);
++			}
++
++			this.blockHitWait = 5;
++			return;
++		}
++
+ 		this.mc.theWorld.onBlockHit(this.mc.thePlayer, var1, var2, var3, var4);
+ 		int var5 = this.mc.theWorld.getBlockId(var1, var2, var3);
+ 		if(var5 > 0 && this.curBlockDamage == 0.0F) {
+@@ -62,6 +76,15 @@ public class PlayerControllerSP extends PlayerController {
+ 		if(this.blockHitWait > 0) {
+ 			--this.blockHitWait;
+ 		} else {
++			if(PocketBeta.isCreative(this.mc.theWorld)) {
++				if(this.mc.theWorld.getBlockId(var1, var2, var3) > 0) {
++					this.sendBlockRemoved(var1, var2, var3, var4);
++				}
++
++				this.blockHitWait = 5;
++				return;
++			}
++
+ 			if(var1 == this.field_1074_c && var2 == this.field_1073_d && var3 == this.field_1072_e) {
+ 				int var5 = this.mc.theWorld.getBlockId(var1, var2, var3);
+ 				if(var5 == 0) {
+@@ -107,13 +130,31 @@ public class PlayerControllerSP extends PlayerController {
+ 	}
+ 
+ 	public float getBlockReachDistance() {
+-		return 4.0F;
++		return PocketBeta.isCreative(this.mc.theWorld) ? 5.0F : 4.0F;
+ 	}
+ 
+ 	public void func_717_a(World var1) {
+ 		super.func_717_a(var1);
+ 	}
+ 
++	public boolean shouldDrawHUD() {
++		return !PocketBeta.isCreative(this.mc.theWorld);
++	}
++
++	public boolean sendPlaceBlock(EntityPlayer var1, World var2, ItemStack var3, int var4, int var5, int var6, int var7) {
++		int var8 = var3 == null ? 0 : var3.stackSize;
++		int var9 = var3 == null ? 0 : var3.getItemDamage();
++		boolean var10 = super.sendPlaceBlock(var1, var2, var3, var4, var5, var6, var7);
++		if(var3 != null && PocketBeta.isCreative(var2)) {
++			var3.stackSize = var8;
++			if(var3.isItemStackDamageable()) {
++				var3.setItemDamage(var9);
++			}
++		}
++
++		return var10;
++	}
++
+ 	public void updateController() {
+ 		this.prevBlockDamage = this.curBlockDamage;
+ 		this.mc.sndManager.playRandomMusicIfReady();
+diff --git a/src/net/minecraft/src/PocketBeta.java b/src/net/minecraft/src/PocketBeta.java
+new file mode 100644
+index 0000000..b5e2c21
+--- /dev/null
++++ b/src/net/minecraft/src/PocketBeta.java
+@@ -0,0 +1,78 @@
++package net.minecraft.src;
++
++public class PocketBeta {
++	public static final String NAME = "Minecraft - Pocket Beta";
++	public static final String VERSION = "v0.2.1 alpha";
++	public static final int[] VIEW_BLOCKS = new int[]{256, 128, 96, 64, 48, 32, 24, 16};
++	public static final String[] VIEW_NAMES = new String[]{"Far", "Normal", "Medium", "Short", "Small", "Tiny", "Pocket", "Minimal"};
++	public static boolean classicFog = true;
++	public static boolean classicAO = true;
++	public static int pendingGameType = 0;
++	public static boolean pendingHunger = true;
++
++	private static final int[] BANNED = new int[]{23, 25, 84, 2256, 2257, 27, 28, 29, 33, 55, 69, 70, 72, 73, 74, 75, 76, 77, 93, 94, 331, 345, 347, 356, 358};
++
++	public static boolean isBanned(int var0) {
++		for(int var1 = 0; var1 < BANNED.length; ++var1) {
++			if(BANNED[var1] == var0) {
++				return true;
++			}
++		}
++
++		return false;
++	}
++
++	public static int viewIndex(GameSettings var0) {
++		int var1 = var0.renderDistance;
++		return var1 < 0 ? 0 : (var1 >= VIEW_BLOCKS.length ? VIEW_BLOCKS.length - 1 : var1);
++	}
++
++	public static int viewBlocks(GameSettings var0) {
++		return VIEW_BLOCKS[viewIndex(var0)];
++	}
++
++	public static int vanillaLevel(GameSettings var0) {
++		int var1 = viewBlocks(var0);
++		return var1 >= 256 ? 0 : (var1 >= 128 ? 1 : (var1 >= 64 ? 2 : 3));
++	}
++
++	public static float voidFactor(World var0, Entity var1, float var2) {
++		if(var0 == null || var0.worldProvider.hasNoSky || var0.worldProvider.isNether) {
++			return 1.0F;
++		}
++
++		double var3 = var1.lastTickPosY + (var1.posY - var1.lastTickPosY) * (double)var2;
++		int var5 = var0.getSavedLightValue(EnumSkyBlock.Sky, MathHelper.floor_double(var1.posX), MathHelper.floor_double(var3), MathHelper.floor_double(var1.posZ));
++		double var6 = (double)var5 / 16.0D + var3 / 32.0D;
++		return var6 >= 1.0D ? 1.0F : (float)(var6 <= 0.0D ? 0.0D : var6 * var6);
++	}
++
++	public static boolean isCreative(World var0) {
++		return var0 != null && var0.getWorldInfo() != null && var0.getWorldInfo().getGameType() == 1;
++	}
++
++	public static boolean hungerOn(World var0) {
++		return var0 != null && var0.getWorldInfo() != null && var0.getWorldInfo().getGameType() == 0 && var0.getWorldInfo().isHungerEnabled();
++	}
++
++	public static void drawHeader(GuiScreen var0, net.minecraft.client.Minecraft var1, String var2) {
++		org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, var1.renderEngine.getTexture("/pocket/touchgui.png"));
++		org.lwjgl.opengl.GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
++		Tessellator var3 = Tessellator.instance;
++		double var4 = 1.0D / 256.0D;
++		int var6 = var0.width;
++		var3.startDrawingQuads();
++		quad(var3, 0, 0, 6, 24, 0.0D, 0.0D, 6.0D * var4, 26.0D * var4);
++		quad(var3, 6, 0, var6 - 12, 24, 6.0D * var4, 0.0D, 60.0D * var4, 26.0D * var4);
++		quad(var3, var6 - 6, 0, 6, 24, 60.0D * var4, 0.0D, 66.0D * var4, 26.0D * var4);
++		var3.draw();
++		var0.drawCenteredString(var1.fontRenderer, var2, var6 / 2, 8, 16777215);
++	}
++
++	private static void quad(Tessellator var0, int var1, int var2, int var3, int var4, double var5, double var7, double var9, double var11) {
++		var0.addVertexWithUV((double)var1, (double)(var2 + var4), 0.0D, var5, var11);
++		var0.addVertexWithUV((double)(var1 + var3), (double)(var2 + var4), 0.0D, var9, var11);
++		var0.addVertexWithUV((double)(var1 + var3), (double)var2, 0.0D, var9, var7);
++		var0.addVertexWithUV((double)var1, (double)var2, 0.0D, var5, var7);
++	}
++}
+diff --git a/src/net/minecraft/src/RecipesDyes.java b/src/net/minecraft/src/RecipesDyes.java
+index 277429b..671666c 100644
+--- a/src/net/minecraft/src/RecipesDyes.java
++++ b/src/net/minecraft/src/RecipesDyes.java
+@@ -8,6 +8,8 @@ public class RecipesDyes {
+ 
+ 		var1.addShapelessRecipe(new ItemStack(Item.dyePowder, 2, 11), new Object[]{Block.plantYellow});
+ 		var1.addShapelessRecipe(new ItemStack(Item.dyePowder, 2, 1), new Object[]{Block.plantRed});
++		var1.addShapelessRecipe(new ItemStack(Item.dyePowder, 2, 6), new Object[]{Block.blueRose});
++		var1.addShapelessRecipe(new ItemStack(Item.dyePowder, 1, 1), new Object[]{Block.mushroomRed});
+ 		var1.addShapelessRecipe(new ItemStack(Item.dyePowder, 3, 15), new Object[]{Item.bone});
+ 		var1.addShapelessRecipe(new ItemStack(Item.dyePowder, 2, 9), new Object[]{new ItemStack(Item.dyePowder, 1, 1), new ItemStack(Item.dyePowder, 1, 15)});
+ 		var1.addShapelessRecipe(new ItemStack(Item.dyePowder, 2, 14), new Object[]{new ItemStack(Item.dyePowder, 1, 1), new ItemStack(Item.dyePowder, 1, 11)});
+diff --git a/src/net/minecraft/src/RenderBlocks.java b/src/net/minecraft/src/RenderBlocks.java
+index a8cec83..d1d0c81 100644
+--- a/src/net/minecraft/src/RenderBlocks.java
++++ b/src/net/minecraft/src/RenderBlocks.java
+@@ -1720,6 +1720,46 @@ public class RenderBlocks {
+ 		return Minecraft.isAmbientOcclusionEnabled() ? this.renderStandardBlockWithAmbientOcclusion(var1, var2, var3, var4, var6, var7, var8) : this.renderStandardBlockWithColorMultiplier(var1, var2, var3, var4, var6, var7, var8);
+ 	}
+ 
++	private float pbAOv = 1.0F;
++	private static final float[] PB_AO = new float[]{1.0F, 0.76F, 0.6F, 0.46F};
++
++	private boolean pbSolid(int var1, int var2, int var3) {
++		return this.blockAccess.isBlockOpaqueCube(var1, var2, var3);
++	}
++
++	private float pbAO(int var1, double var2, double var4, double var6, double var8, double var10, double var12) {
++		if(!PocketBeta.classicAO || this.blockAccess == null) {
++			return 1.0F;
++		}
++
++		int var14 = MathHelper.floor_double(var2);
++		int var15 = MathHelper.floor_double(var4);
++		int var16 = MathHelper.floor_double(var6);
++		int var17 = var1 == 4 ? -1 : (var1 == 5 ? 1 : 0);
++		int var18 = var1 == 0 ? -1 : (var1 == 1 ? 1 : 0);
++		int var19 = var1 == 2 ? -1 : (var1 == 3 ? 1 : 0);
++		int var20 = var14 + var17;
++		int var21 = var15 + var18;
++		int var22 = var16 + var19;
++		int var23 = var8 - (double)var14 > 0.5D ? 1 : -1;
++		int var24 = var10 - (double)var15 > 0.5D ? 1 : -1;
++		int var25 = var12 - (double)var16 > 0.5D ? 1 : -1;
++		int var26, var27, var28, var29, var30, var31;
++		if(var18 != 0) {
++			var26 = var23; var27 = 0; var28 = 0; var29 = 0; var30 = 0; var31 = var25;
++		} else if(var19 != 0) {
++			var26 = var23; var27 = 0; var28 = 0; var29 = 0; var30 = var24; var31 = 0;
++		} else {
++			var26 = 0; var27 = var24; var28 = 0; var29 = 0; var30 = 0; var31 = var25;
++		}
++
++		boolean var32 = this.pbSolid(var20 + var26, var21 + var27, var22 + var28);
++		boolean var33 = this.pbSolid(var20 + var29, var21 + var30, var22 + var31);
++		boolean var34 = this.pbSolid(var20 + var26 + var29, var21 + var27 + var30, var22 + var28 + var31);
++		int var35 = var32 && var33 ? 3 : (var32 ? 1 : 0) + (var33 ? 1 : 0) + (var34 ? 1 : 0);
++		return PB_AO[var35];
++	}
++
+ 	public boolean renderStandardBlockWithAmbientOcclusion(Block var1, int var2, int var3, int var4, float var5, float var6, float var7) {
+ 		this.enableAO = true;
+ 		boolean var8 = false;
+@@ -2722,13 +2762,17 @@ public class RenderBlocks {
+ 		double var34 = var6 + var1.minZ;
+ 		double var36 = var6 + var1.maxZ;
+ 		if(this.enableAO) {
+-			var9.setColorOpaque_F(this.colorRedTopLeft, this.colorGreenTopLeft, this.colorBlueTopLeft);
++			this.pbAOv = this.pbAO(0, var2, var4, var6, var28, var32, var36);
++			var9.setColorOpaque_F(this.colorRedTopLeft * this.pbAOv, this.colorGreenTopLeft * this.pbAOv, this.colorBlueTopLeft * this.pbAOv);
+ 			var9.addVertexWithUV(var28, var32, var36, var22, var26);
+-			var9.setColorOpaque_F(this.colorRedBottomLeft, this.colorGreenBottomLeft, this.colorBlueBottomLeft);
++			this.pbAOv = this.pbAO(0, var2, var4, var6, var28, var32, var34);
++			var9.setColorOpaque_F(this.colorRedBottomLeft * this.pbAOv, this.colorGreenBottomLeft * this.pbAOv, this.colorBlueBottomLeft * this.pbAOv);
+ 			var9.addVertexWithUV(var28, var32, var34, var12, var16);
+-			var9.setColorOpaque_F(this.colorRedBottomRight, this.colorGreenBottomRight, this.colorBlueBottomRight);
++			this.pbAOv = this.pbAO(0, var2, var4, var6, var30, var32, var34);
++			var9.setColorOpaque_F(this.colorRedBottomRight * this.pbAOv, this.colorGreenBottomRight * this.pbAOv, this.colorBlueBottomRight * this.pbAOv);
+ 			var9.addVertexWithUV(var30, var32, var34, var20, var24);
+-			var9.setColorOpaque_F(this.colorRedTopRight, this.colorGreenTopRight, this.colorBlueTopRight);
++			this.pbAOv = this.pbAO(0, var2, var4, var6, var30, var32, var36);
++			var9.setColorOpaque_F(this.colorRedTopRight * this.pbAOv, this.colorGreenTopRight * this.pbAOv, this.colorBlueTopRight * this.pbAOv);
+ 			var9.addVertexWithUV(var30, var32, var36, var14, var18);
+ 		} else {
+ 			var9.addVertexWithUV(var28, var32, var36, var22, var26);
+@@ -2804,13 +2848,17 @@ public class RenderBlocks {
+ 		double var34 = var6 + var1.minZ;
+ 		double var36 = var6 + var1.maxZ;
+ 		if(this.enableAO) {
+-			var9.setColorOpaque_F(this.colorRedTopLeft, this.colorGreenTopLeft, this.colorBlueTopLeft);
++			this.pbAOv = this.pbAO(1, var2, var4, var6, var30, var32, var36);
++			var9.setColorOpaque_F(this.colorRedTopLeft * this.pbAOv, this.colorGreenTopLeft * this.pbAOv, this.colorBlueTopLeft * this.pbAOv);
+ 			var9.addVertexWithUV(var30, var32, var36, var14, var18);
+-			var9.setColorOpaque_F(this.colorRedBottomLeft, this.colorGreenBottomLeft, this.colorBlueBottomLeft);
++			this.pbAOv = this.pbAO(1, var2, var4, var6, var30, var32, var34);
++			var9.setColorOpaque_F(this.colorRedBottomLeft * this.pbAOv, this.colorGreenBottomLeft * this.pbAOv, this.colorBlueBottomLeft * this.pbAOv);
+ 			var9.addVertexWithUV(var30, var32, var34, var20, var24);
+-			var9.setColorOpaque_F(this.colorRedBottomRight, this.colorGreenBottomRight, this.colorBlueBottomRight);
++			this.pbAOv = this.pbAO(1, var2, var4, var6, var28, var32, var34);
++			var9.setColorOpaque_F(this.colorRedBottomRight * this.pbAOv, this.colorGreenBottomRight * this.pbAOv, this.colorBlueBottomRight * this.pbAOv);
+ 			var9.addVertexWithUV(var28, var32, var34, var12, var16);
+-			var9.setColorOpaque_F(this.colorRedTopRight, this.colorGreenTopRight, this.colorBlueTopRight);
++			this.pbAOv = this.pbAO(1, var2, var4, var6, var28, var32, var36);
++			var9.setColorOpaque_F(this.colorRedTopRight * this.pbAOv, this.colorGreenTopRight * this.pbAOv, this.colorBlueTopRight * this.pbAOv);
+ 			var9.addVertexWithUV(var28, var32, var36, var22, var26);
+ 		} else {
+ 			var9.addVertexWithUV(var30, var32, var36, var14, var18);
+@@ -2893,13 +2941,17 @@ public class RenderBlocks {
+ 		double var34 = var4 + var1.maxY;
+ 		double var36 = var6 + var1.minZ;
+ 		if(this.enableAO) {
+-			var9.setColorOpaque_F(this.colorRedTopLeft, this.colorGreenTopLeft, this.colorBlueTopLeft);
++			this.pbAOv = this.pbAO(2, var2, var4, var6, var28, var34, var36);
++			var9.setColorOpaque_F(this.colorRedTopLeft * this.pbAOv, this.colorGreenTopLeft * this.pbAOv, this.colorBlueTopLeft * this.pbAOv);
+ 			var9.addVertexWithUV(var28, var34, var36, var20, var24);
+-			var9.setColorOpaque_F(this.colorRedBottomLeft, this.colorGreenBottomLeft, this.colorBlueBottomLeft);
++			this.pbAOv = this.pbAO(2, var2, var4, var6, var30, var34, var36);
++			var9.setColorOpaque_F(this.colorRedBottomLeft * this.pbAOv, this.colorGreenBottomLeft * this.pbAOv, this.colorBlueBottomLeft * this.pbAOv);
+ 			var9.addVertexWithUV(var30, var34, var36, var12, var16);
+-			var9.setColorOpaque_F(this.colorRedBottomRight, this.colorGreenBottomRight, this.colorBlueBottomRight);
++			this.pbAOv = this.pbAO(2, var2, var4, var6, var30, var32, var36);
++			var9.setColorOpaque_F(this.colorRedBottomRight * this.pbAOv, this.colorGreenBottomRight * this.pbAOv, this.colorBlueBottomRight * this.pbAOv);
+ 			var9.addVertexWithUV(var30, var32, var36, var22, var26);
+-			var9.setColorOpaque_F(this.colorRedTopRight, this.colorGreenTopRight, this.colorBlueTopRight);
++			this.pbAOv = this.pbAO(2, var2, var4, var6, var28, var32, var36);
++			var9.setColorOpaque_F(this.colorRedTopRight * this.pbAOv, this.colorGreenTopRight * this.pbAOv, this.colorBlueTopRight * this.pbAOv);
+ 			var9.addVertexWithUV(var28, var32, var36, var14, var18);
+ 		} else {
+ 			var9.addVertexWithUV(var28, var34, var36, var20, var24);
+@@ -2982,13 +3034,17 @@ public class RenderBlocks {
+ 		double var34 = var4 + var1.maxY;
+ 		double var36 = var6 + var1.maxZ;
+ 		if(this.enableAO) {
+-			var9.setColorOpaque_F(this.colorRedTopLeft, this.colorGreenTopLeft, this.colorBlueTopLeft);
++			this.pbAOv = this.pbAO(3, var2, var4, var6, var28, var34, var36);
++			var9.setColorOpaque_F(this.colorRedTopLeft * this.pbAOv, this.colorGreenTopLeft * this.pbAOv, this.colorBlueTopLeft * this.pbAOv);
+ 			var9.addVertexWithUV(var28, var34, var36, var12, var16);
+-			var9.setColorOpaque_F(this.colorRedBottomLeft, this.colorGreenBottomLeft, this.colorBlueBottomLeft);
++			this.pbAOv = this.pbAO(3, var2, var4, var6, var28, var32, var36);
++			var9.setColorOpaque_F(this.colorRedBottomLeft * this.pbAOv, this.colorGreenBottomLeft * this.pbAOv, this.colorBlueBottomLeft * this.pbAOv);
+ 			var9.addVertexWithUV(var28, var32, var36, var22, var26);
+-			var9.setColorOpaque_F(this.colorRedBottomRight, this.colorGreenBottomRight, this.colorBlueBottomRight);
++			this.pbAOv = this.pbAO(3, var2, var4, var6, var30, var32, var36);
++			var9.setColorOpaque_F(this.colorRedBottomRight * this.pbAOv, this.colorGreenBottomRight * this.pbAOv, this.colorBlueBottomRight * this.pbAOv);
+ 			var9.addVertexWithUV(var30, var32, var36, var14, var18);
+-			var9.setColorOpaque_F(this.colorRedTopRight, this.colorGreenTopRight, this.colorBlueTopRight);
++			this.pbAOv = this.pbAO(3, var2, var4, var6, var30, var34, var36);
++			var9.setColorOpaque_F(this.colorRedTopRight * this.pbAOv, this.colorGreenTopRight * this.pbAOv, this.colorBlueTopRight * this.pbAOv);
+ 			var9.addVertexWithUV(var30, var34, var36, var20, var24);
+ 		} else {
+ 			var9.addVertexWithUV(var28, var34, var36, var12, var16);
+@@ -3071,13 +3127,17 @@ public class RenderBlocks {
+ 		double var34 = var6 + var1.minZ;
+ 		double var36 = var6 + var1.maxZ;
+ 		if(this.enableAO) {
+-			var9.setColorOpaque_F(this.colorRedTopLeft, this.colorGreenTopLeft, this.colorBlueTopLeft);
++			this.pbAOv = this.pbAO(4, var2, var4, var6, var28, var32, var36);
++			var9.setColorOpaque_F(this.colorRedTopLeft * this.pbAOv, this.colorGreenTopLeft * this.pbAOv, this.colorBlueTopLeft * this.pbAOv);
+ 			var9.addVertexWithUV(var28, var32, var36, var20, var24);
+-			var9.setColorOpaque_F(this.colorRedBottomLeft, this.colorGreenBottomLeft, this.colorBlueBottomLeft);
++			this.pbAOv = this.pbAO(4, var2, var4, var6, var28, var32, var34);
++			var9.setColorOpaque_F(this.colorRedBottomLeft * this.pbAOv, this.colorGreenBottomLeft * this.pbAOv, this.colorBlueBottomLeft * this.pbAOv);
+ 			var9.addVertexWithUV(var28, var32, var34, var12, var16);
+-			var9.setColorOpaque_F(this.colorRedBottomRight, this.colorGreenBottomRight, this.colorBlueBottomRight);
++			this.pbAOv = this.pbAO(4, var2, var4, var6, var28, var30, var34);
++			var9.setColorOpaque_F(this.colorRedBottomRight * this.pbAOv, this.colorGreenBottomRight * this.pbAOv, this.colorBlueBottomRight * this.pbAOv);
+ 			var9.addVertexWithUV(var28, var30, var34, var22, var26);
+-			var9.setColorOpaque_F(this.colorRedTopRight, this.colorGreenTopRight, this.colorBlueTopRight);
++			this.pbAOv = this.pbAO(4, var2, var4, var6, var28, var30, var36);
++			var9.setColorOpaque_F(this.colorRedTopRight * this.pbAOv, this.colorGreenTopRight * this.pbAOv, this.colorBlueTopRight * this.pbAOv);
+ 			var9.addVertexWithUV(var28, var30, var36, var14, var18);
+ 		} else {
+ 			var9.addVertexWithUV(var28, var32, var36, var20, var24);
+@@ -3160,13 +3220,17 @@ public class RenderBlocks {
+ 		double var34 = var6 + var1.minZ;
+ 		double var36 = var6 + var1.maxZ;
+ 		if(this.enableAO) {
+-			var9.setColorOpaque_F(this.colorRedTopLeft, this.colorGreenTopLeft, this.colorBlueTopLeft);
++			this.pbAOv = this.pbAO(5, var2, var4, var6, var28, var30, var36);
++			var9.setColorOpaque_F(this.colorRedTopLeft * this.pbAOv, this.colorGreenTopLeft * this.pbAOv, this.colorBlueTopLeft * this.pbAOv);
+ 			var9.addVertexWithUV(var28, var30, var36, var22, var26);
+-			var9.setColorOpaque_F(this.colorRedBottomLeft, this.colorGreenBottomLeft, this.colorBlueBottomLeft);
++			this.pbAOv = this.pbAO(5, var2, var4, var6, var28, var30, var34);
++			var9.setColorOpaque_F(this.colorRedBottomLeft * this.pbAOv, this.colorGreenBottomLeft * this.pbAOv, this.colorBlueBottomLeft * this.pbAOv);
+ 			var9.addVertexWithUV(var28, var30, var34, var14, var18);
+-			var9.setColorOpaque_F(this.colorRedBottomRight, this.colorGreenBottomRight, this.colorBlueBottomRight);
++			this.pbAOv = this.pbAO(5, var2, var4, var6, var28, var32, var34);
++			var9.setColorOpaque_F(this.colorRedBottomRight * this.pbAOv, this.colorGreenBottomRight * this.pbAOv, this.colorBlueBottomRight * this.pbAOv);
+ 			var9.addVertexWithUV(var28, var32, var34, var20, var24);
+-			var9.setColorOpaque_F(this.colorRedTopRight, this.colorGreenTopRight, this.colorBlueTopRight);
++			this.pbAOv = this.pbAO(5, var2, var4, var6, var28, var32, var36);
++			var9.setColorOpaque_F(this.colorRedTopRight * this.pbAOv, this.colorGreenTopRight * this.pbAOv, this.colorBlueTopRight * this.pbAOv);
+ 			var9.addVertexWithUV(var28, var32, var36, var12, var16);
+ 		} else {
+ 			var9.addVertexWithUV(var28, var30, var36, var22, var26);
+@@ -3347,7 +3411,16 @@ public class RenderBlocks {
+ 			var4.draw();
+ 			var4.startDrawingQuads();
+ 			var4.setNormal(0.0F, 1.0F, 0.0F);
++			if(var1 == Block.grass && this.field_31088_b) {
++				int pbGrass = ColorizerGrass.getGrassColor(0.5D, 1.0D);
++				GL11.glColor4f((float)(pbGrass >> 16 & 255) / 255.0F * var3, (float)(pbGrass >> 8 & 255) / 255.0F * var3, (float)(pbGrass & 255) / 255.0F * var3, 1.0F);
++			}
++
+ 			this.renderTopFace(var1, 0.0D, 0.0D, 0.0D, var1.getBlockTextureFromSideAndMetadata(1, var2));
++			if(var1 == Block.grass && this.field_31088_b) {
++				GL11.glColor4f(var3, var3, var3, 1.0F);
++			}
++
+ 			var4.draw();
+ 			var4.startDrawingQuads();
+ 			var4.setNormal(0.0F, 0.0F, -1.0F);
+diff --git a/src/net/minecraft/src/RenderGlobal.java b/src/net/minecraft/src/RenderGlobal.java
+index 55d1b7e..8f5a586 100644
+--- a/src/net/minecraft/src/RenderGlobal.java
++++ b/src/net/minecraft/src/RenderGlobal.java
+@@ -194,7 +194,7 @@ public class RenderGlobal implements IWorldAccess {
+ 			}
+ 		}
+ 
+-		var1 = 64 << 3 - this.renderDistance;
++		var1 = 64 << 3 - PocketBeta.vanillaLevel(this.mc.gameSettings);
+ 		if(var1 > 400) {
+ 			var1 = 400;
+ 		}
+@@ -1280,7 +1280,9 @@ public class RenderGlobal implements IWorldAccess {
+ 			double var18 = this.mc.renderViewEntity.posZ - var6;
+ 			double var20 = 16.0D;
+ 			if(var14 * var14 + var16 * var16 + var18 * var18 <= var20 * var20) {
+-				if(var1.equals("bubble")) {
++				if(var1.equals("depthsuspend")) {
++					this.mc.effectRenderer.addEffect(new EntityVoidFX(this.worldObj, var2, var4, var6));
++				} else if(var1.equals("bubble")) {
+ 					this.mc.effectRenderer.addEffect(new EntityBubbleFX(this.worldObj, var2, var4, var6, var8, var10, var12));
+ 				} else if(var1.equals("smoke")) {
+ 					this.mc.effectRenderer.addEffect(new EntitySmokeFX(this.worldObj, var2, var4, var6, var8, var10, var12));
+diff --git a/src/net/minecraft/src/SaveConverterMcRegion.java b/src/net/minecraft/src/SaveConverterMcRegion.java
+index 929970c..1e88e60 100644
+--- a/src/net/minecraft/src/SaveConverterMcRegion.java
++++ b/src/net/minecraft/src/SaveConverterMcRegion.java
+@@ -38,7 +38,10 @@ public class SaveConverterMcRegion extends SaveFormatOld {
+ 						var10 = var7;
+ 					}
+ 
+-					var1.add(new SaveFormatComparator(var7, var10, var8.getLastTimePlayed(), var8.getSizeOnDisk(), var9));
++					SaveFormatComparator var11 = new SaveFormatComparator(var7, var10, var8.getLastTimePlayed(), var8.getSizeOnDisk(), var9);
++					var11.gameType = var8.getGameType();
++					var11.hunger = var8.isHungerEnabled();
++					var1.add(var11);
+ 				}
+ 			}
+ 		}
+diff --git a/src/net/minecraft/src/SaveFormatComparator.java b/src/net/minecraft/src/SaveFormatComparator.java
+index be7e8b2..720baa4 100644
+--- a/src/net/minecraft/src/SaveFormatComparator.java
++++ b/src/net/minecraft/src/SaveFormatComparator.java
+@@ -6,6 +6,8 @@ public class SaveFormatComparator implements Comparable {
+ 	private final long field_22169_c;
+ 	private final long field_22168_d;
+ 	private final boolean field_22167_e;
++	public int gameType;
++	public boolean hunger = true;
+ 
+ 	public SaveFormatComparator(String var1, String var2, long var3, long var5, boolean var7) {
+ 		this.fileName = var1;
+diff --git a/src/net/minecraft/src/SaveHandler.java b/src/net/minecraft/src/SaveHandler.java
+index 09d9c03..e6a54f6 100644
+--- a/src/net/minecraft/src/SaveHandler.java
++++ b/src/net/minecraft/src/SaveHandler.java
+@@ -69,6 +69,12 @@ public class SaveHandler implements ISaveHandler {
+ 	}
+ 
+ 	public IChunkLoader getChunkLoader(WorldProvider var1) {
++		if(var1 instanceof WorldProviderSky) {
++			File pbSky = new File(this.saveDirectory, "DIM1");
++			pbSky.mkdirs();
++			return new ChunkLoader(pbSky, true);
++		}
++
+ 		if(var1 instanceof WorldProviderHell) {
+ 			File var2 = new File(this.saveDirectory, "DIM-1");
+ 			var2.mkdirs();
+diff --git a/src/net/minecraft/src/SaveOldDir.java b/src/net/minecraft/src/SaveOldDir.java
+index d32249d..11bc9cf 100644
+--- a/src/net/minecraft/src/SaveOldDir.java
++++ b/src/net/minecraft/src/SaveOldDir.java
+@@ -10,6 +10,12 @@ public class SaveOldDir extends SaveHandler {
+ 
+ 	public IChunkLoader getChunkLoader(WorldProvider var1) {
+ 		File var2 = this.getSaveDirectory();
++		if(var1 instanceof WorldProviderSky) {
++			File pbSky = new File(var2, "DIM1");
++			pbSky.mkdirs();
++			return new McRegionChunkLoader(pbSky);
++		}
++
+ 		if(var1 instanceof WorldProviderHell) {
+ 			File var3 = new File(var2, "DIM-1");
+ 			var3.mkdirs();
+diff --git a/src/net/minecraft/src/Teleporter.java b/src/net/minecraft/src/Teleporter.java
+index 54a9a52..4a95b78 100644
+--- a/src/net/minecraft/src/Teleporter.java
++++ b/src/net/minecraft/src/Teleporter.java
+@@ -4,6 +4,16 @@ import java.util.Random;
+ 
+ public class Teleporter {
+ 	private Random field_4232_a = new Random();
++	private int pbPortal = this.pbPortal;
++	private int pbFrame = this.pbFrame;
++
++	public Teleporter() {
++	}
++
++	public Teleporter(int var1, int var2) {
++		this.pbPortal = var1;
++		this.pbFrame = var2;
++	}
+ 
+ 	public void func_4107_a(World var1, Entity var2) {
+ 		if(!this.func_4106_b(var1, var2)) {
+@@ -13,7 +23,7 @@ public class Teleporter {
+ 	}
+ 
+ 	public boolean func_4106_b(World var1, Entity var2) {
+-		short var3 = 128;
++		short var3 = (short)(this.pbPortal == Block.portal.blockID ? 128 : 24);
+ 		double var4 = -1.0D;
+ 		int var6 = 0;
+ 		int var7 = 0;
+@@ -29,8 +39,8 @@ public class Teleporter {
+ 				double var15 = (double)var14 + 0.5D - var2.posZ;
+ 
+ 				for(int var17 = 127; var17 >= 0; --var17) {
+-					if(var1.getBlockId(var11, var17, var14) == Block.portal.blockID) {
+-						while(var1.getBlockId(var11, var17 - 1, var14) == Block.portal.blockID) {
++					if(var1.getBlockId(var11, var17, var14) == this.pbPortal) {
++						while(var1.getBlockId(var11, var17 - 1, var14) == this.pbPortal) {
+ 							--var17;
+ 						}
+ 
+@@ -51,19 +61,19 @@ public class Teleporter {
+ 			double var22 = (double)var6 + 0.5D;
+ 			double var16 = (double)var7 + 0.5D;
+ 			var18 = (double)var8 + 0.5D;
+-			if(var1.getBlockId(var6 - 1, var7, var8) == Block.portal.blockID) {
++			if(var1.getBlockId(var6 - 1, var7, var8) == this.pbPortal) {
+ 				var22 -= 0.5D;
+ 			}
+ 
+-			if(var1.getBlockId(var6 + 1, var7, var8) == Block.portal.blockID) {
++			if(var1.getBlockId(var6 + 1, var7, var8) == this.pbPortal) {
+ 				var22 += 0.5D;
+ 			}
+ 
+-			if(var1.getBlockId(var6, var7, var8 - 1) == Block.portal.blockID) {
++			if(var1.getBlockId(var6, var7, var8 - 1) == this.pbPortal) {
+ 				var18 -= 0.5D;
+ 			}
+ 
+-			if(var1.getBlockId(var6, var7, var8 + 1) == Block.portal.blockID) {
++			if(var1.getBlockId(var6, var7, var8 + 1) == this.pbPortal) {
+ 				var18 += 0.5D;
+ 			}
+ 
+@@ -225,7 +235,7 @@ public class Teleporter {
+ 						var24 = var16 + var22;
+ 						var25 = var17 + (var21 - 1) * var19 - var20 * var31;
+ 						var34 = var22 < 0;
+-						var1.setBlockWithNotify(var23, var24, var25, var34 ? Block.obsidian.blockID : 0);
++						var1.setBlockWithNotify(var23, var24, var25, var34 ? this.pbFrame : 0);
+ 					}
+ 				}
+ 			}
+@@ -240,7 +250,7 @@ public class Teleporter {
+ 					var24 = var16 + var22;
+ 					var25 = var17 + (var21 - 1) * var19;
+ 					var34 = var21 == 0 || var21 == 3 || var22 == -1 || var22 == 3;
+-					var1.setBlockWithNotify(var23, var24, var25, var34 ? Block.obsidian.blockID : Block.portal.blockID);
++					var1.setBlockWithNotify(var23, var24, var25, var34 ? this.pbFrame : this.pbPortal);
+ 				}
+ 			}
+ 
+diff --git a/src/net/minecraft/src/TextureSkyPortalFX.java b/src/net/minecraft/src/TextureSkyPortalFX.java
+new file mode 100644
+index 0000000..2a64be1
+--- /dev/null
++++ b/src/net/minecraft/src/TextureSkyPortalFX.java
+@@ -0,0 +1,88 @@
++package net.minecraft.src;
++
++import java.util.Random;
++
++public class TextureSkyPortalFX extends TextureFX {
++	private int portalTickCounter = 0;
++	private byte[][] portalTextureData = new byte[32][1024];
++
++	public TextureSkyPortalFX() {
++		super(Block.skyPortal.blockIndexInTexture);
++		Random var1 = new Random(200L);
++
++		for(int var2 = 0; var2 < 32; ++var2) {
++			for(int var3 = 0; var3 < 16; ++var3) {
++				for(int var4 = 0; var4 < 16; ++var4) {
++					float var5 = 0.0F;
++
++					int var6;
++					for(var6 = 0; var6 < 2; ++var6) {
++						float var7 = (float)(var6 * 8);
++						float var8 = (float)(var6 * 8);
++						float var9 = ((float)var3 - var7) / 16.0F * 2.0F;
++						float var10 = ((float)var4 - var8) / 16.0F * 2.0F;
++						if(var9 < -1.0F) {
++							var9 += 2.0F;
++						}
++
++						if(var9 >= 1.0F) {
++							var9 -= 2.0F;
++						}
++
++						if(var10 < -1.0F) {
++							var10 += 2.0F;
++						}
++
++						if(var10 >= 1.0F) {
++							var10 -= 2.0F;
++						}
++
++						float var11 = var9 * var9 + var10 * var10;
++						float var12 = (float)Math.atan2((double)var10, (double)var9) + ((float)var2 / 32.0F * (float)Math.PI * 2.0F - var11 * 10.0F + (float)(var6 * 2)) * (float)(var6 * 2 - 1);
++						var12 = (MathHelper.sin(var12) + 1.0F) / 2.0F;
++						var12 /= var11 + 1.0F;
++						var5 += var12 * 0.5F;
++					}
++
++					var5 += var1.nextFloat() * 0.1F;
++					var6 = (int)(var5 * 100.0F + 155.0F);
++					int var13 = (int)(var5 * var5 * 200.0F + 55.0F);
++					int var14 = (int)(var5 * var5 * var5 * var5 * 255.0F);
++					int var15 = (int)(var5 * 100.0F + 155.0F);
++					int var16 = var4 * 16 + var3;
++					this.portalTextureData[var2][var16 * 4 + 0] = (byte)(var14 / 2 + 30);
++					this.portalTextureData[var2][var16 * 4 + 1] = (byte)var13;
++					this.portalTextureData[var2][var16 * 4 + 2] = (byte)var6;
++					this.portalTextureData[var2][var16 * 4 + 3] = (byte)var15;
++				}
++			}
++		}
++
++	}
++
++	public void onTick() {
++		++this.portalTickCounter;
++		byte[] var1 = this.portalTextureData[this.portalTickCounter & 31];
++
++		for(int var2 = 0; var2 < 256; ++var2) {
++			int var3 = var1[var2 * 4 + 0] & 255;
++			int var4 = var1[var2 * 4 + 1] & 255;
++			int var5 = var1[var2 * 4 + 2] & 255;
++			int var6 = var1[var2 * 4 + 3] & 255;
++			if(this.anaglyphEnabled) {
++				int var7 = (var3 * 30 + var4 * 59 + var5 * 11) / 100;
++				int var8 = (var3 * 30 + var4 * 70) / 100;
++				int var9 = (var3 * 30 + var5 * 70) / 100;
++				var3 = var7;
++				var4 = var8;
++				var5 = var9;
++			}
++
++			this.imageData[var2 * 4 + 0] = (byte)var3;
++			this.imageData[var2 * 4 + 1] = (byte)var4;
++			this.imageData[var2 * 4 + 2] = (byte)var5;
++			this.imageData[var2 * 4 + 3] = (byte)var6;
++		}
++
++	}
++}
+diff --git a/src/net/minecraft/src/World.java b/src/net/minecraft/src/World.java
+index e1f802b..2dd61f5 100644
+--- a/src/net/minecraft/src/World.java
++++ b/src/net/minecraft/src/World.java
+@@ -183,8 +183,8 @@ public class World implements IBlockAccess {
+ 		this.isNewWorld = this.worldInfo == null;
+ 		if(var5 != null) {
+ 			this.worldProvider = var5;
+-		} else if(this.worldInfo != null && this.worldInfo.getDimension() == -1) {
+-			this.worldProvider = WorldProvider.getProviderForDimension(-1);
++		} else if(this.worldInfo != null && (this.worldInfo.getDimension() == -1 || this.worldInfo.getDimension() == 1)) {
++			this.worldProvider = WorldProvider.getProviderForDimension(this.worldInfo.getDimension());
+ 		} else {
+ 			this.worldProvider = WorldProvider.getProviderForDimension(0);
+ 		}
+@@ -1020,7 +1020,7 @@ public class World implements IBlockAccess {
+ 		int var5 = MathHelper.floor_double(var1.posX);
+ 		int var6 = MathHelper.floor_double(var1.posZ);
+ 		float var7 = (float)this.getWorldChunkManager().getTemperature(var5, var6);
+-		int var8 = this.getWorldChunkManager().getBiomeGenAt(var5, var6).getSkyColorByTemp(var7);
++		int var8 = PocketBeta.classicFog ? 10079487 : this.getWorldChunkManager().getBiomeGenAt(var5, var6).getSkyColorByTemp(var7);
+ 		float var9 = (float)(var8 >> 16 & 255) / 255.0F;
+ 		float var10 = (float)(var8 >> 8 & 255) / 255.0F;
+ 		float var11 = (float)(var8 & 255) / 255.0F;
+@@ -1783,6 +1783,13 @@ public class World implements IBlockAccess {
+ 	}
+ 
+ 	protected void updateWeather() {
++		if(!this.multiplayerWorld) {
++			this.worldInfo.setRaining(false);
++			this.worldInfo.setThundering(false);
++			this.worldInfo.setRainTime(24000);
++			this.worldInfo.setThunderTime(24000);
++		}
++
+ 		if(!this.worldProvider.hasNoSky) {
+ 			if(this.field_27168_F > 0) {
+ 				--this.field_27168_F;
+@@ -1998,6 +2005,8 @@ public class World implements IBlockAccess {
+ 			int var10 = this.getBlockId(var7, var8, var9);
+ 			if(var10 > 0) {
+ 				Block.blocksList[var10].randomDisplayTick(this, var7, var8, var9, var5);
++			} else if(!this.worldProvider.hasNoSky && !this.worldProvider.isNether && this.rand.nextInt(8) > var8) {
++				this.spawnParticle("depthsuspend", (double)((float)var7 + this.rand.nextFloat()), (double)((float)var8 + this.rand.nextFloat()), (double)((float)var9 + this.rand.nextFloat()), 0.0D, 0.0D, 0.0D);
+ 			}
+ 		}
+ 
+diff --git a/src/net/minecraft/src/WorldGenDungeons.java b/src/net/minecraft/src/WorldGenDungeons.java
+index 72bd60f..d369e52 100644
+--- a/src/net/minecraft/src/WorldGenDungeons.java
++++ b/src/net/minecraft/src/WorldGenDungeons.java
+@@ -106,7 +106,7 @@ public class WorldGenDungeons extends WorldGenerator {
+ 
+ 	private ItemStack pickCheckLootItem(Random var1) {
+ 		int var2 = var1.nextInt(11);
+-		return var2 == 0 ? new ItemStack(Item.saddle) : (var2 == 1 ? new ItemStack(Item.ingotIron, var1.nextInt(4) + 1) : (var2 == 2 ? new ItemStack(Item.bread) : (var2 == 3 ? new ItemStack(Item.wheat, var1.nextInt(4) + 1) : (var2 == 4 ? new ItemStack(Item.gunpowder, var1.nextInt(4) + 1) : (var2 == 5 ? new ItemStack(Item.silk, var1.nextInt(4) + 1) : (var2 == 6 ? new ItemStack(Item.bucketEmpty) : (var2 == 7 && var1.nextInt(100) == 0 ? new ItemStack(Item.appleGold) : (var2 == 8 && var1.nextInt(2) == 0 ? new ItemStack(Item.redstone, var1.nextInt(4) + 1) : (var2 == 9 && var1.nextInt(10) == 0 ? new ItemStack(Item.itemsList[Item.record13.shiftedIndex + var1.nextInt(2)]) : (var2 == 10 ? new ItemStack(Item.dyePowder, 1, 3) : null))))))))));
++		return var2 == 0 ? new ItemStack(Item.saddle) : (var2 == 1 ? new ItemStack(Item.ingotIron, var1.nextInt(4) + 1) : (var2 == 2 ? new ItemStack(Item.bread) : (var2 == 3 ? new ItemStack(Item.wheat, var1.nextInt(4) + 1) : (var2 == 4 ? new ItemStack(Item.gunpowder, var1.nextInt(4) + 1) : (var2 == 5 ? new ItemStack(Item.silk, var1.nextInt(4) + 1) : (var2 == 6 ? new ItemStack(Item.bucketEmpty) : (var2 == 7 && var1.nextInt(100) == 0 ? new ItemStack(Item.appleGold) : (var2 == 8 && var1.nextInt(2) == 0 ? new ItemStack(Item.ruby, Math.max(1, var1.nextInt(4) - 1)) : (var2 == 9 && var1.nextInt(10) == 0 ? new ItemStack(Item.emerald, var1.nextInt(2) + 1) : (var2 == 10 ? new ItemStack(Item.dyePowder, 1, 3) : null))))))))));
+ 	}
+ 
+ 	private String pickMobSpawner(Random var1) {
+diff --git a/src/net/minecraft/src/WorldGenMelon.java b/src/net/minecraft/src/WorldGenMelon.java
+new file mode 100644
+index 0000000..4316a10
+--- /dev/null
++++ b/src/net/minecraft/src/WorldGenMelon.java
+@@ -0,0 +1,18 @@
++package net.minecraft.src;
++
++import java.util.Random;
++
++public class WorldGenMelon extends WorldGenerator {
++	public boolean generate(World var1, Random var2, int var3, int var4, int var5) {
++		for(int var6 = 0; var6 < 48; ++var6) {
++			int var7 = var3 + var2.nextInt(8) - var2.nextInt(8);
++			int var8 = var4 + var2.nextInt(4) - var2.nextInt(4);
++			int var9 = var5 + var2.nextInt(8) - var2.nextInt(8);
++			if(var1.isAirBlock(var7, var8, var9) && var1.getBlockId(var7, var8 - 1, var9) == Block.grass.blockID) {
++				var1.setBlock(var7, var8, var9, Block.melonBlock.blockID);
++			}
++		}
++
++		return true;
++	}
++}
+diff --git a/src/net/minecraft/src/WorldInfo.java b/src/net/minecraft/src/WorldInfo.java
+index 88ed880..fda457f 100644
+--- a/src/net/minecraft/src/WorldInfo.java
++++ b/src/net/minecraft/src/WorldInfo.java
+@@ -18,6 +18,8 @@ public class WorldInfo {
+ 	private int rainTime;
+ 	private boolean thundering;
+ 	private int thunderTime;
++	private int gameType;
++	private boolean hungerEnabled = true;
+ 
+ 	public WorldInfo(NBTTagCompound var1) {
+ 		this.randomSeed = var1.getLong("RandomSeed");
+@@ -33,6 +35,8 @@ public class WorldInfo {
+ 		this.raining = var1.getBoolean("raining");
+ 		this.thunderTime = var1.getInteger("thunderTime");
+ 		this.thundering = var1.getBoolean("thundering");
++		this.gameType = var1.getInteger("GameType");
++		this.hungerEnabled = !var1.hasKey("Hunger") || var1.getBoolean("Hunger");
+ 		if(var1.hasKey("Player")) {
+ 			this.playerTag = var1.getCompoundTag("Player");
+ 			this.dimension = this.playerTag.getInteger("Dimension");
+@@ -43,6 +47,8 @@ public class WorldInfo {
+ 	public WorldInfo(long var1, String var3) {
+ 		this.randomSeed = var1;
+ 		this.levelName = var3;
++		this.gameType = PocketBeta.pendingGameType;
++		this.hungerEnabled = PocketBeta.pendingHunger;
+ 	}
+ 
+ 	public WorldInfo(WorldInfo var1) {
+@@ -61,6 +67,8 @@ public class WorldInfo {
+ 		this.raining = var1.raining;
+ 		this.thunderTime = var1.thunderTime;
+ 		this.thundering = var1.thundering;
++		this.gameType = var1.gameType;
++		this.hungerEnabled = var1.hungerEnabled;
+ 	}
+ 
+ 	public NBTTagCompound getNBTTagCompound() {
+@@ -100,12 +108,30 @@ public class WorldInfo {
+ 		var1.setBoolean("raining", this.raining);
+ 		var1.setInteger("thunderTime", this.thunderTime);
+ 		var1.setBoolean("thundering", this.thundering);
++		var1.setInteger("GameType", this.gameType);
++		var1.setBoolean("Hunger", this.hungerEnabled);
+ 		if(var2 != null) {
+ 			var1.setCompoundTag("Player", var2);
+ 		}
+ 
+ 	}
+ 
++	public int getGameType() {
++		return this.gameType;
++	}
++
++	public void setGameType(int var1) {
++		this.gameType = var1;
++	}
++
++	public boolean isHungerEnabled() {
++		return this.hungerEnabled;
++	}
++
++	public void setHungerEnabled(boolean var1) {
++		this.hungerEnabled = var1;
++	}
++
+ 	public long getRandomSeed() {
+ 		return this.randomSeed;
+ 	}
+diff --git a/src/net/minecraft/src/WorldProvider.java b/src/net/minecraft/src/WorldProvider.java
+index 7c7d1dc..0109c8e 100644
+--- a/src/net/minecraft/src/WorldProvider.java
++++ b/src/net/minecraft/src/WorldProvider.java
+@@ -84,8 +84,8 @@ public abstract class WorldProvider {
+ 			var3 = 1.0F;
+ 		}
+ 
+-		float var4 = 192.0F / 255.0F;
+-		float var5 = 216.0F / 255.0F;
++		float var4 = PocketBeta.classicFog ? 1.0F : 192.0F / 255.0F;
++		float var5 = PocketBeta.classicFog ? 1.0F : 216.0F / 255.0F;
+ 		float var6 = 1.0F;
+ 		var4 *= var3 * 0.94F + 0.06F;
+ 		var5 *= var3 * 0.94F + 0.06F;
+diff --git a/src/net/minecraft/src/WorldProviderSky.java b/src/net/minecraft/src/WorldProviderSky.java
+index 2addd5c..17a73d2 100644
+--- a/src/net/minecraft/src/WorldProviderSky.java
++++ b/src/net/minecraft/src/WorldProviderSky.java
+@@ -19,7 +19,7 @@ public class WorldProviderSky extends WorldProvider {
+ 	}
+ 
+ 	public Vec3D func_4096_a(float var1, float var2) {
+-		int var3 = 8421536;
++		int var3 = 12636415;
+ 		float var4 = MathHelper.cos(var1 * (float)Math.PI * 2.0F) * 2.0F + 0.5F;
+ 		if(var4 < 0.0F) {
+ 			var4 = 0.0F;
+@@ -42,6 +42,10 @@ public class WorldProviderSky extends WorldProvider {
+ 		return false;
+ 	}
+ 
++	public boolean canRespawnHere() {
++		return false;
++	}
++
+ 	public float getCloudHeight() {
+ 		return 8.0F;
+ 	}

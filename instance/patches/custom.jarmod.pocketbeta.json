@@ -1,0 +1,13 @@
+{
+    "formatVersion": 1,
+    "name": "Pocket Beta v0.2.1 (jar mod)",
+    "uid": "custom.jarmod.pocketbeta",
+    "jarMods": [
+        {
+            "MMC-displayname": "Pocket Beta v0.2.1",
+            "MMC-filename": "pocketbeta.jar",
+            "MMC-hint": "local",
+            "name": "custom.jarmods:pocketbeta:1"
+        }
+    ]
+}

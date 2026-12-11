@@ -1,0 +1,6 @@
+work/
+*.jar
+*.apk
+*.zip
+custom-textures/*.png
+custom-textures/*.jpg
